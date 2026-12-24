@@ -54,12 +54,15 @@ test('desktop: průchod klávesnicí skip link → panel → obsah', async ({ pa
   await expect(skip).toBeFocused();
   await expect(skip).toBeInViewport();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Tapnote', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Nová poznámka' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Dnešní poznámka' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('navigation', { name: 'Pohledy' }).getByRole('link', { name: 'Úkoly' })).toBeFocused();
 
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
