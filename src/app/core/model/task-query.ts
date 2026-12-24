@@ -24,14 +24,23 @@ export function addDays(date: string, days: number): string {
   return localDate(new Date(year, month - 1, day + days));
 }
 
-// Můj den = přidané na dnešek nebo s dnešním termínem
+// Termín už uplynul a úkol je otevřený; dokončený dnes zůstává mezi hotovými, aby po odškrtnutí nezmizel z přehledu dne
+function isOverdue(task: Task, today: string): boolean {
+  return (
+    task.dueDate !== undefined &&
+    task.dueDate < today &&
+    (!task.done || (task.completedAt !== undefined && localDate(new Date(task.completedAt)) === today))
+  );
+}
+
+// Můj den = přidané na dnešek, s dnešním termínem nebo po termínu
 export function inTaskView(task: Task, view: TasksView, today: string): boolean {
   if (task.deletedAt) {
     return false;
   }
   switch (view) {
     case 'today':
-      return task.myDay === today || task.dueDate === today;
+      return task.myDay === today || task.dueDate === today || isOverdue(task, today);
     case 'important':
       return task.important;
     case 'planned':

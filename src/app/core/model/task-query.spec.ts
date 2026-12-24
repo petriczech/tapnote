@@ -37,6 +37,21 @@ describe('task query', () => {
     expect(tasks.filter((item) => inTaskView(item, view, TODAY)).map((item) => item.id).sort()).toEqual([...ids].sort());
   });
 
+  it('keeps overdue tasks in My Day until the day they are completed ends', () => {
+    const completedAt = (day: number) => new Date(2026, 9, day, 0, 30).toISOString();
+    const tasks = [
+      task('open', { dueDate: '2026-10-19' }),
+      task('doneToday', { dueDate: '2026-10-19', done: true, completedAt: completedAt(20) }),
+      task('doneYesterday', { dueDate: '2026-10-18', done: true, completedAt: completedAt(19) }),
+      task('deleted', { dueDate: '2026-10-19', deletedAt: '2026-10-19T10:00:00.000Z' }),
+    ];
+
+    const result = queryTasks(tasks, 'today', TODAY);
+
+    expect(result.open.map((item) => item.id)).toEqual(['open']);
+    expect(result.done.map((item) => item.id)).toEqual(['doneToday']);
+  });
+
   it('splits open and done tasks with planned ones by due date', () => {
     const tasks = [
       task('b', { dueDate: '2026-10-25' }),
