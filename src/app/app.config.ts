@@ -25,7 +25,7 @@ import { listenForAppUrls } from './core/native/app-urls';
 import { listenForBackButton } from './core/native/back-button';
 import { WidgetSync } from './core/native/widget-sync';
 import { ParamsRouteReuseStrategy } from './params-route-reuse-strategy';
-import { hasSession } from './core/firebase/auth.service';
+import { hasSession, isStandalone } from './core/firebase/auth.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -46,6 +46,13 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(listenForBackButton),
     // Widget „Můj den“ na Androidu (v prohlížeči nic nedělá)
     provideAppInitializer(() => void inject(WidgetSync).start().catch(() => undefined)),
+    // V nainstalované PWA se žádá o trvalé úložiště, jinak smí prohlížeč při nedostatku místa data smazat;
+    // v běžné záložce ne, Firefox by hned po otevření ukázal dotaz
+    provideAppInitializer(() => {
+      if (isStandalone()) {
+        void navigator.storage?.persist().catch(() => undefined);
+      }
+    }),
     // Synchronizace po předchozím přihlášení (web i Android); bez přihlášení se nenačítá nic,
     // po prvním přihlášení ji spustí stránka Synchronizace
     provideAppInitializer(() => {

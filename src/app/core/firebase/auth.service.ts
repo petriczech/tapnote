@@ -39,7 +39,7 @@ export function authErrorOf(error: unknown): AuthError {
   return 'failed';
 }
 
-// Nainstalovaná PWA (display-mode standalone, iOS navigator.standalone); zatím se nevolá, viz signIn()
+// Nainstalovaná PWA (display-mode standalone, iOS navigator.standalone); přihlášení ji zatím nerozlišuje, viz signIn()
 export function isStandalone(): boolean {
   const nav: Navigator & { standalone?: unknown } = navigator;
   return nav.standalone === true || matchMedia('(display-mode: standalone)').matches;
