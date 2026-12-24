@@ -56,13 +56,14 @@ export class WidgetSync {
     await this.sync(await this.repository.getAll());
   }
 
-  // Dokončení přes TaskActions, aby completedAt a updatedAt odpovídaly odškrtnutí v aplikaci
+  // Dokončení přes TaskActions jako v aplikaci, completedAt ale podle času odškrtnutí ve widgetu
+  // (aplikace se může otevřít až další den a úkol by se počítal mezi dnešní hotové)
   async applyToggles(): Promise<void> {
     const { toggles } = await WidgetBridge.takeToggles();
     for (const toggle of toggles) {
       const task = await this.repository.get(toggle.id);
       if (task && task.done !== toggle.done) {
-        await this.actions.toggleDone(task);
+        await this.actions.update(task, { done: toggle.done, completedAt: toggle.done ? toggle.at : undefined });
       }
     }
   }

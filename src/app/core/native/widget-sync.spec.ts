@@ -76,7 +76,7 @@ describe('WidgetSync', () => {
 
     const a = await repository.get('a');
     expect(a?.done).toBe(true);
-    expect(a?.completedAt).toBeDefined();
+    expect(a?.completedAt).toBe('2026-10-26T08:00:00.000Z');
     expect((await repository.get('b'))?.completedAt).toBe('2026-10-21T10:00:00.000Z');
   });
 
