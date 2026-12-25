@@ -12,6 +12,7 @@ import { InMemoryNotesRepository } from '../storage/testing/in-memory-notes-repo
 import { InMemoryOutboxRepository } from '../storage/testing/in-memory-outbox-repository';
 import { InMemoryTasksRepository } from '../storage/testing/in-memory-tasks-repository';
 import { AUTH_API_LOADER, AUTH_SESSION_KEY } from './auth.service';
+import { SyncStatus } from './sync-status';
 import { CATCH_UP_TIMEOUT_MS, PUSH_DELAY_MS, RETRY_MIN_MS, SYNC_MARKER_PREFIX, SYNC_REMOTE_LOADER, SyncService } from './sync.service';
 import { FakeAuthApi } from './testing/fake-auth-api';
 import { FakeSyncRemote } from './testing/fake-sync-remote';
@@ -496,6 +497,69 @@ describe('SyncService', () => {
     await vi.advanceTimersByTimeAsync(RETRY_MIN_MS);
     await vi.waitFor(() => expect(sync.state()).toBe('idle'));
     expect(commit).toHaveBeenCalledTimes(3);
+  });
+
+  it('remembers the state before a running sync so the navigation icon does not flicker on retries', async () => {
+    remote.failWith = { code: 'internal' };
+    const sync = create();
+    const status = TestBed.inject(SyncStatus);
+    await vi.waitFor(() => expect(sync.state()).toBe('error'));
+    expect(status.before()).toBe('off');
+
+    sync.syncNow();
+    expect([status.state(), status.before()]).toEqual(['syncing', 'error']);
+    remote.failWith = null;
+    await vi.waitFor(() => expect(status.state()).toBe('idle'));
+
+    sync.syncNow();
+    expect([status.state(), status.before()]).toEqual(['syncing', 'idle']);
+  });
+
+  it('holds an offline state for the navigation icon only with changes waiting', async () => {
+    markInitialized();
+    const sync = await started();
+    const status = TestBed.inject(SyncStatus);
+
+    dispatchEvent(new Event('offline'));
+    sync.syncNow();
+    expect([status.state(), status.before()]).toEqual(['syncing', 'idle']);
+    await vi.waitFor(() => expect(status.state()).toBe('idle'));
+
+    dispatchEvent(new Event('offline'));
+    await edit(note('a', T1));
+    await vi.waitFor(() => expect(status.pending()).toBe(1));
+    sync.syncNow();
+    expect([status.state(), status.before()]).toEqual(['syncing', 'offline']);
+  });
+
+  it('shares the counts with the navigation icon and clears the rejected ones on sign-out', async () => {
+    markInitialized();
+    await edit(note('bad', T1));
+    remote.rejectWrite = () => 'invalid-argument';
+    create();
+    const status = TestBed.inject(SyncStatus);
+    await vi.waitFor(() => expect([status.state(), status.rejected(), status.pending()]).toEqual(['error', 1, 1]));
+
+    await auth.signOut();
+    TestBed.tick();
+
+    expect([status.state(), status.rejected()]).toEqual(['off', 0]);
+  });
+
+  it('forgets a rejected record once it is deleted from another device', async () => {
+    markInitialized();
+    await edit(note('bad', T1));
+    remote.rejectWrite = () => 'invalid-argument';
+    const sync = create();
+    await vi.waitFor(() => expect(sync.rejected()).toBe(1));
+
+    // Náhrobek z jiného zařízení odebere záznam, ve frontě zůstane jen úprava
+    await notes.delete('bad');
+    sync.syncNow();
+
+    await vi.waitFor(() => expect(sync.state()).toBe('idle'));
+    expect(sync.rejected()).toBe(0);
+    expect(await outbox.pending()).toEqual([]);
   });
 
   it('stops with the state denied when reading is not allowed', async () => {

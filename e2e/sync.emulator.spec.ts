@@ -31,6 +31,9 @@ test('synchronizace: přihlášení přes Google a odhlášení', async ({ page,
   await expect(page.getByRole('button', { name: 'Odhlásit' })).toBeVisible();
   // Nový účet není v allowlistu firestore.rules, synchronizace se zastaví
   await expect(page.locator('tn-sync .status')).toHaveText('Tento účet nemá k synchronizaci přístup.');
+  // Potíž je vidět i v navigaci, hned po přihlášení bez reloadu
+  const settings = page.getByRole('navigation', { name: 'Pohledy' }).getByRole('link', { name: 'Nastavení' });
+  await expect(settings).toHaveAccessibleName('Nastavení Tento účet nemá k synchronizaci přístup.');
   await axe('synchronizace – přihlášeno');
 
   // Přihlášení přežije reload a rozcestník ukáže účet
@@ -43,6 +46,7 @@ test('synchronizace: přihlášení přes Google a odhlášení', async ({ page,
   await page.getByRole('button', { name: 'Odhlásit' }).click();
   await expect(page.locator('tn-sync .status')).toHaveText('Odhlášeno. Data v tomto zařízení zůstávají.');
   await expect(page.getByRole('button', { name: 'Přihlásit přes Google' })).toBeFocused();
+  await expect(settings).toHaveAccessibleName('Nastavení');
 
   await page.getByRole('link', { name: 'Nastavení', exact: true }).first().click();
   await expect(page.getByRole('link', { name: /^Synchronizace/ })).toContainText('Vypnuto');

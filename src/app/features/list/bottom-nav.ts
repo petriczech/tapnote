@@ -1,8 +1,9 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NotesView } from '../../core/model/note-query';
 import { VIEWS } from './views';
+import { DENIED, rejectedText, STATES, SyncStatus } from '../../core/firebase/sync-status';
 import { ICONS, ICONS_REGULAR } from '../../core/icons/icons';
 import { readShortcutsEnabled } from '../../core/shortcuts/shortcuts';
 
@@ -45,8 +46,18 @@ import { readShortcutsEnabled } from '../../core/shortcuts/shortcuts';
         </a>
       }
       <a routerLink="/settings" [attr.aria-current]="current() === 'settings' ? 'page' : null" (click)="leave.emit()">
-        <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path [attr.d]="icons.settings" /></svg>
+        <!-- Potíž synchronizace: ikona s nápovědou přes roh ozubeného kola, pro čtečku text za popiskem; bez živé oblasti
+             ze stejného důvodu jako na stránce Synchronizace -->
+        <span class="gear" aria-hidden="true" [attr.title]="problem()?.text">
+          <svg class="icon" viewBox="0 0 256 256"><path [attr.d]="icons.settings" /></svg>
+          @if (problem(); as problem) {
+            <svg class="sync" [class.error]="problem.icon === 'cloudWarning'" viewBox="0 0 256 256"><path [attr.d]="bold[problem.icon]" /></svg>
+          }
+        </span>
         Nastavení
+        @if (problem(); as problem) {
+          <span class="visually-hidden">{{ problem.text }}</span>
+        }
         <span class="pip"></span>
       </a>
     </nav>
@@ -114,6 +125,29 @@ import { readShortcutsEnabled } from '../../core/shortcuts/shortcuts';
       width: 4px;
       height: 4px;
       border-radius: 4px;
+    }
+
+    // Ikona potíže synchronizace je mimo tok, šířku záložek ani popisky neposune; plný podklad ji oddělí od ozubeného kola
+    .gear {
+      position: relative;
+      display: flex;
+    }
+
+    .sync {
+      position: absolute;
+      top: -4px;
+      right: -10px;
+      width: 16px;
+      height: 16px;
+      padding: 1px;
+      border-radius: 50%;
+      background: var(--surface-high);
+      color: var(--on-surface-variant);
+      fill: currentColor;
+    }
+
+    .sync.error {
+      color: var(--error);
     }
 
     // Aktivní stav nese barva ikony, tučný popisek a přechodový proužek (v ostatních vzhledech plná primary)
@@ -376,6 +410,22 @@ export class BottomNav {
   // Odkaz na přehled jen se zapnutými zkratkami; N, D a ? fungují jen na seznamu poznámek (ne v Úkolech a Nastavení)
   protected readonly shortcuts = readShortcutsEnabled();
   protected readonly listKeys = computed(() => this.shortcuts && this.current() !== 'tasks' && this.current() !== 'settings');
+
+  // Potíž synchronizace, o které se má vědět i mimo Nastavení; offline jen s neodeslanými změnami
+  private readonly sync = inject(SyncStatus);
+  protected readonly problem = computed(() => {
+    const state = this.sync.state() === 'syncing' ? this.sync.before() : this.sync.state();
+    if (state === 'denied') {
+      return { icon: 'cloudWarning', text: DENIED } as const;
+    }
+    if (this.sync.rejected() > 0) {
+      return { icon: 'cloudWarning', text: rejectedText(this.sync.rejected()) } as const;
+    }
+    if (state === 'error') {
+      return { icon: 'cloudWarning', text: STATES.error } as const;
+    }
+    return state === 'offline' && this.sync.pending() > 0 ? ({ icon: 'cloudSlash', text: STATES.offline } as const) : null;
+  });
 
   // Fokus se přesune na začátek obsahu stránky bez změny URL (fragment by spustil navigaci routeru)
   protected skip(event: Event): void {

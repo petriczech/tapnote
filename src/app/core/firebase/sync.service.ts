@@ -10,6 +10,7 @@ import { OutboxRepository } from '../storage/outbox-repository';
 import { TasksRepository } from '../storage/tasks-repository';
 import { AuthService } from './auth.service';
 import type { RemoteRecord, RemoteWrite, SyncRemote } from './firebase-firestore';
+import { SyncStatus } from './sync-status';
 
 /** Firestore se načítá líně jako samostatný chunk; token kvůli unit testům s falešným vzdáleným úložištěm. */
 export const SYNC_REMOTE_LOADER = new InjectionToken<() => Promise<(uid: string) => SyncRemote>>('SYNC_REMOTE_LOADER', {
@@ -146,6 +147,7 @@ export class SyncService {
   private readonly notes = inject(NotesRepository);
   private readonly tasks = inject(TasksRepository);
   private readonly categories = inject(CategoriesRepository);
+  private readonly status = inject(SyncStatus);
   private readonly stores: Record<SyncedCollection, LocalStore> = {
     notes: {
       all: () => this.notes.getAll(),
@@ -171,13 +173,13 @@ export class SyncService {
   };
   private session: Session | undefined;
 
-  readonly state = signal<SyncState>('off');
+  readonly state = this.status.state;
   /** Čas posledního úspěšného odeslání nebo potvrzeného příjmu (ISO). */
   readonly lastSyncedAt = signal<string | null>(null);
   /** Počet změn čekajících na odeslání. */
-  readonly pending = signal(0);
+  readonly pending = this.status.pending;
   /** Počet záznamů, které server odmítl (zůstávají ve frontě, stav je 'error'). */
-  readonly rejected = signal(0);
+  readonly rejected = this.status.rejected;
 
   private readonly onOnline = () => this.session && this.request(this.session);
   private readonly onOffline = () => this.session && this.state.set('offline');
@@ -320,6 +322,8 @@ export class SyncService {
   }
 
   private async run(session: Session): Promise<void> {
+    // Offline bez čekajících změn potíž není; jinak by se ikona objevila až po připojení první úpravou během dohánění
+    this.status.before.set(this.state() === 'offline' && this.pending() === 0 ? 'idle' : this.state());
     this.state.set('syncing');
     try {
       // Nenačtený chunk (offline) se při dalším běhu zkusí znovu
@@ -418,6 +422,7 @@ export class SyncService {
     const stale = entries.filter((_, index) => writes[index] === null);
     if (stale.length > 0) {
       await this.outbox.remove(stale);
+      stale.forEach((entry) => session.rejected.delete(keyOf(entry)));
     }
     const byKey = new Map(entries.map((entry) => [keyOf(entry), entry]));
     // Z fronty se po každé dávce odeberou jen položky, které se mezitím nezměnily

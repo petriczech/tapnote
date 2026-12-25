@@ -2,7 +2,8 @@ import { afterNextRender, Component, computed, ElementRef, inject, Injector, res
 import { RouterLink } from '@angular/router';
 import { BackupExport } from '../../core/backup/backup-export';
 import { AuthError, AuthService } from '../../core/firebase/auth.service';
-import { SYNC_MARKER_PREFIX, SyncService, SyncState } from '../../core/firebase/sync.service';
+import { DENIED, rejectedText, STATES } from '../../core/firebase/sync-status';
+import { SYNC_MARKER_PREFIX, SyncService } from '../../core/firebase/sync.service';
 import { ICONS_REGULAR } from '../../core/icons/icons';
 import { CategoriesRepository } from '../../core/storage/categories-repository';
 import { NotesRepository } from '../../core/storage/notes-repository';
@@ -14,13 +15,6 @@ const ERRORS: Record<AuthError, string> = {
   blocked: 'Prohlížeč zablokoval okno přihlášení. Povolte vyskakovací okna a zkuste to znovu.',
   offline: 'Přihlášení vyžaduje připojení k internetu.',
   failed: 'Přihlášení se nepovedlo. Zkuste to znovu.',
-};
-
-const STATES: Partial<Record<SyncState, string>> = {
-  idle: 'Synchronizováno',
-  syncing: 'Synchronizuje se…',
-  offline: 'Offline. Změny se odešlou po připojení.',
-  error: 'Synchronizace selhala. Zkusí se to znovu.',
 };
 
 const CLOUD_DELETE_QUESTION =
@@ -61,7 +55,7 @@ function neverSynced(): boolean {
           <p class="state" [class.error]="sync.state() === 'error'">{{ text }}</p>
         }
         @if (sync.rejected() > 0) {
-          <p class="state error">Server odmítl některé záznamy ({{ sync.rejected() }}).</p>
+          <p class="state error">{{ rejectedText(sync.rejected()) }}</p>
         }
         @if (lastSyncText(); as text) {
           <p class="info">Poslední synchronizace: {{ text }}</p>
@@ -146,10 +140,11 @@ export class Sync {
       return ERRORS[error];
     }
     if (this.denied()) {
-      return 'Tento účet nemá k synchronizaci přístup.';
+      return DENIED;
     }
     return this.cloudFailed() ? STATES.error : this.message();
   });
+  protected readonly rejectedText = rejectedText;
   protected readonly stateText = computed(() => STATES[this.sync.state()]);
   // Stejný formát jako „Poslední záloha“ v Nastavení
   protected readonly lastSyncText = computed(() => {
