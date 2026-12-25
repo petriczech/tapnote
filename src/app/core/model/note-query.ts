@@ -1,4 +1,5 @@
 import { Note } from './note';
+import { addDays, localDate } from './task-query';
 
 export type NotesView = 'notes' | 'archive' | 'trash';
 
@@ -27,6 +28,18 @@ export function queryNotes(notes: Note[], view: NotesView, tag?: string): Note[]
         ? (b.deletedAt ?? '').localeCompare(a.deletedAt ?? '')
         : Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt),
     );
+}
+
+export const TIME_GROUPS = ['Dnes', 'Tento týden', 'Starší'] as const;
+
+// Skupina podle dne poslední úpravy, týden začíná pondělím
+export function timeGroup(updatedAt: string, today: string): (typeof TIME_GROUPS)[number] {
+  const date = localDate(new Date(updatedAt));
+  if (date >= today) {
+    return 'Dnes';
+  }
+  const sinceMonday = (new Date(`${today}T12:00:00`).getDay() + 6) % 7;
+  return date >= addDays(today, -sinceMonday) ? 'Tento týden' : 'Starší';
 }
 
 // Šablony mimo koš podle názvu

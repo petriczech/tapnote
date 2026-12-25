@@ -1,5 +1,5 @@
 import { createNote, Note } from './note';
-import { collectTags, isNotesView, queryNotes, snippet, templatesOf } from './note-query';
+import { collectTags, isNotesView, queryNotes, snippet, templatesOf, timeGroup } from './note-query';
 
 function note(id: string, overrides: Partial<Note> = {}): Note {
   return { ...createNote(id, '2026-10-15T10:00:00.000Z'), ...overrides };
@@ -67,6 +67,25 @@ describe('isNotesView', () => {
     [undefined, false],
   ])('accepts %j: %s', (value, expected) => {
     expect(isNotesView(value)).toBe(expected);
+  });
+});
+
+describe('timeGroup', () => {
+  // Místní poledne, ať výsledek nezávisí na časovém pásmu
+  const at = (date: string) => new Date(`${date}T12:00:00`).toISOString();
+
+  it.each([
+    // Středa 21. 10. 2026
+    ['2026-10-21', '2026-10-21', 'Dnes'],
+    ['2026-10-22', '2026-10-21', 'Dnes'],
+    ['2026-10-20', '2026-10-21', 'Tento týden'],
+    ['2026-10-19', '2026-10-21', 'Tento týden'],
+    ['2026-10-18', '2026-10-21', 'Starší'],
+    // V pondělí patří včerejšek do minulého týdne, v neděli pondělí ještě do tohoto
+    ['2026-10-18', '2026-10-19', 'Starší'],
+    ['2026-10-19', '2026-10-25', 'Tento týden'],
+  ])('puts a note from %s on %s into %s', (date, today, expected) => {
+    expect(timeGroup(at(date), today)).toBe(expected);
   });
 });
 

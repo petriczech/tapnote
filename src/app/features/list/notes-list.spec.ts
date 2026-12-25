@@ -236,9 +236,91 @@ describe('NotesList', () => {
     menuButton('old', 'Připnout').click();
 
     await vi.waitFor(() => expect(titles()[0]).toBe('Připnuto: Poznámka old'));
-    expect([...root.querySelectorAll('h2')].map((label) => label.textContent)).toEqual(['Připnuté', 'Ostatní']);
+    expect([...root.querySelectorAll('h2')].map((label) => label.textContent)).toEqual(['Připnuté', 'Starší']);
     expect(repository.notes.get('old')?.pinned).toBe(true);
     await vi.waitFor(() => expect(document.activeElement).toBe(actionsOf('old')));
+  });
+
+  describe('groups', () => {
+    const groups = () =>
+      [...root.querySelectorAll('.label')].map((label) => [
+        label.querySelector('h2')?.textContent,
+        ...[...(label.nextElementSibling?.querySelectorAll('li') ?? [])].map((item) => item.getAttribute('data-id')),
+      ]);
+
+    beforeEach(async () => {
+      // Čtvrtek 15. 10. 2026
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-15T14:00:00') });
+      await repository.bulkPut([
+        note('monday', { updatedAt: '2026-10-12T10:00:00.000Z' }),
+        note('sunday', { updatedAt: '2026-10-11T10:00:00.000Z' }),
+        note('pinned', { updatedAt: '2026-10-01T10:00:00.000Z', pinned: true }),
+      ]);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      localStorage.removeItem(LAYOUT_KEY);
+    });
+
+    it('splits other notes by time in the list', async () => {
+      await render();
+
+      expect(groups()).toEqual([
+        ['Připnuté', 'pinned'],
+        ['Dnes', 'new', 'untitled', 'old'],
+        ['Tento týden', 'monday'],
+        ['Starší', 'sunday'],
+      ]);
+    });
+
+    it('keeps other notes together in the grid', async () => {
+      localStorage.setItem(LAYOUT_KEY, 'grid');
+      await render();
+
+      expect(groups()).toEqual([
+        ['Připnuté', 'pinned'],
+        ['Ostatní', 'new', 'untitled', 'old', 'monday', 'sunday'],
+      ]);
+    });
+
+    it('splits notes by time beside the editor even with a saved grid', async () => {
+      localStorage.setItem(LAYOUT_KEY, 'grid');
+      await render({ pane: true });
+
+      expect(groups().map(([label]) => label)).toEqual(['Připnuté', 'Dnes', 'Tento týden', 'Starší']);
+    });
+
+    it.each(['a.body', '.actions'])('keeps focus on %s of a note that a new day moves to another group', async (selector) => {
+      const target = () => root.querySelector<HTMLElement>(`li[data-id="new"] ${selector}`);
+      await render();
+      target()?.focus();
+      expect(document.activeElement).toBe(target());
+
+      vi.setSystemTime(new Date('2026-10-16T08:00:00'));
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      await vi.waitFor(() => expect(groups()[1]).toEqual(['Tento týden', 'new', 'untitled', 'old', 'monday']));
+      await vi.waitFor(() => expect(document.activeElement).toBe(target()));
+    });
+
+    it('keeps focus on a note that a save beside the list moves to another group', async () => {
+      await render({ pane: true });
+      const link = () => root.querySelector<HTMLElement>('li[data-id="sunday"] a.body');
+      link()?.focus();
+
+      await repository.put(note('sunday', { updatedAt: '2026-10-15T13:00:00.000Z' }));
+      fixture.componentRef.setInput('saves', 1);
+
+      await vi.waitFor(() => expect(groups()[1]).toEqual(['Dnes', 'sunday', 'new', 'untitled', 'old']));
+      await vi.waitFor(() => expect(document.activeElement).toBe(link()));
+    });
+
+    it('keeps search results in one list', async () => {
+      await render({ q: 'Poznámka' });
+
+      expect(groups()).toEqual([]);
+    });
   });
 
   it('moves a note to the trash and focuses the next one', async () => {

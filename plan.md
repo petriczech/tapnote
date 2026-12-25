@@ -316,7 +316,9 @@ Stav: přepracování Noir (kroky 0–11), desktop (15–20), drag & drop (21–
   - „Zrušit filtry“ s Ctrl do nové karty smaže hledání i v původní
 - ✅ T5 Editor se načítá až při otevření (25. 12. 2026): úvodní balík 498,66 → 424,48 kB, na Úkolech se reálně stáhne o 42 kB JS méně; první otevření editoru na pomalé síti před instalací service workeru asi o 0,25 s delší, pak beze změny
 - ✅ Přehlednější přehled poznámek (25. 12. 2026): kategorie a tagy v jednom řádku filtrů, patička karty v jednom řádku, checklist v seznamu vedle sebe, náhled bez řádků jen s tagy
-  - k posouzení: vybraný tag za okrajem řádku se po otevření odroluje jen v prohlížečích se `scroll-initial-target` (ověřeno v Chromiu); „Ostatní“ rozdělit podle času
+  - k posouzení: vybraný tag za okrajem řádku se po otevření odroluje jen v prohlížečích se `scroll-initial-target` (ověřeno v Chromiu)
+- ✅ Poznámky v seznamu podle poslední úpravy: „Dnes“, „Tento týden“ (od pondělí), „Starší“; mřížka zůstává „Připnuté“ / „Ostatní“ (25. 12. 2026)
+  - k posouzení (starší chyba): po smazání karty těsně nad otevřenou poznámkou v seznamu vedle editoru se ztratí fokus, otevřená poznámka nemá ⋮
 
 ### Odloženo (předložit znovu, až bude potřeba)
 - globální zkratky N/D a počty u odkazů v panelu (desktop rozhodnutí 10)

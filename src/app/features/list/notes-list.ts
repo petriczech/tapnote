@@ -20,7 +20,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { daysWithoutBackup, readLastBackup } from '../../core/backup/notes-backup';
 import { parseSegments } from '../../core/model/checklist';
 import { Note } from '../../core/model/note';
-import { collectTags, isNotesView, queryNotes, snippet, templatesOf } from '../../core/model/note-query';
+import { collectTags, isNotesView, queryNotes, snippet, templatesOf, TIME_GROUPS, timeGroup } from '../../core/model/note-query';
 import { NoteActions } from '../../core/notes/note-actions';
 import { createNoteSearch, normalizeTerm, parseQuery } from '../../core/search/note-search';
 import { NOTE_COLORS, NoteColor, noteColorVar } from '../../core/model/note-colors';
@@ -945,16 +945,22 @@ export class NotesList implements OnInit {
   });
   // Nápověda / a Ctrl + F v hledání jen se zapnutými zkratkami
   protected readonly shortcuts = readShortcutsEnabled();
-  // Připnuté zvlášť, jen v poznámkách bez hledání (výsledky drží pořadí podle relevance)
+  // Připnuté zvlášť a ostatní v seznamu podle času, jen v poznámkách bez hledání (výsledky drží pořadí podle relevance);
+  // v mřížce by malé skupiny nechávaly prázdná místa
   protected readonly groups = computed(() => {
     const items = this.items();
     const pinned = items.filter((item) => item.note.pinned);
-    if (this.current().view !== 'notes' || this.queryParam() || pinned.length === 0) {
+    const grid = this.grid() && !this.pane();
+    if (this.current().view !== 'notes' || this.queryParam() || (grid && pinned.length === 0)) {
       return [{ label: '', items }];
     }
+    const others = items.filter((item) => !item.note.pinned);
+    const today = this.today();
     return [
       { label: 'Připnuté', items: pinned },
-      { label: 'Ostatní', items: items.filter((item) => !item.note.pinned) },
+      ...(grid
+        ? [{ label: 'Ostatní', items: others }]
+        : TIME_GROUPS.map((label) => ({ label, items: others.filter((item) => timeGroup(item.note.updatedAt, today) === label) }))),
     ].filter((group) => group.items.length > 0);
   });
   protected readonly found = computed(() => {
@@ -972,7 +978,7 @@ export class NotesList implements OnInit {
     // Po uložení v editoru vedle se seznam načte znovu (první načtení dělá ngOnInit)
     effect(() => {
       if (this.saves() > 0) {
-        untracked(() => void this.load());
+        untracked(() => void this.keepFocus(() => this.load()));
       }
     });
     inject(DestroyRef).onDestroy(() => {
@@ -993,7 +999,7 @@ export class NotesList implements OnInit {
 
   protected refreshToday(): void {
     const now = new Date();
-    this.today.set(localDate(now));
+    void this.keepFocus(() => this.today.set(localDate(now)));
     clearTimeout(this.midnightTimer);
     this.midnightTimer = setTimeout(() => this.refreshToday(), new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime());
   }
@@ -1220,6 +1226,23 @@ export class NotesList implements OnInit {
     }
     await this.load();
     afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  // Karta se při přesunu do jiné skupiny vykreslí znovu (nový den, uložení v editoru vedle), fokus se na ni vrátí
+  private async keepFocus(change: () => void | Promise<void>): Promise<void> {
+    const focused = document.activeElement;
+    const id = this.host.contains(focused) ? focused?.closest<HTMLElement>('li[data-id]')?.dataset['id'] : undefined;
+    await change();
+    if (id) {
+      afterNextRender(
+        () => {
+          if (document.activeElement === document.body) {
+            this.restoreFocus(id, -1, focused?.matches('a.body') ?? false);
+          }
+        },
+        { injector: this.injector },
+      );
+    }
   }
 
   // Fokus na tutéž poznámku, jinak na položku na stejné pozici, jinak na nadpis
