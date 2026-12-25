@@ -89,6 +89,21 @@ describe('WidgetSync', () => {
     expect((await repository.get('b'))?.completedAt).toBe('2026-10-21T10:00:00.000Z');
   });
 
+  it('creates the next repeated task by the day of the tick, not of the transfer', async () => {
+    await repository.put(task('a', { dueDate: '2026-10-20', repeat: 'daily' }));
+    vi.mocked(WidgetBridge.takeToggles).mockResolvedValue({
+      toggles: [{ id: 'a', done: true, at: new Date(2026, 9, 21, 20).toISOString() }],
+    });
+
+    await sync.applyToggles();
+
+    const tasks = await repository.getAll();
+    expect(tasks.map(({ done, dueDate, repeat }) => ({ done, dueDate, repeat }))).toEqual([
+      { done: true, dueDate: '2026-10-20', repeat: undefined },
+      { done: false, dueDate: '2026-10-22', repeat: 'daily' },
+    ]);
+  });
+
   it('syncs the snapshot on start and on resume', async () => {
     const today = localDate(new Date());
     await repository.put(task('a', { myDay: today }));

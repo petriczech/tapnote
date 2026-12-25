@@ -58,6 +58,12 @@ describe('parseExport', () => {
     expect(parseExport(text)).toEqual({ ok: true, notes: valid.notes, tasks, categories: [category] });
   });
 
+  it('keeps the repeat of a task', () => {
+    const tasks = [task('t', { dueDate: '2027-02-28', repeat: 'monthly', repeatDay: 31 })];
+
+    expect(parseExport(JSON.stringify({ ...valid, tasks }))).toMatchObject({ ok: true, tasks });
+  });
+
   it('migrates a version 1 backup without tasks', () => {
     const text = JSON.stringify({ schemaVersion: 1, exportedAt: NOW.toISOString(), notes: valid.notes });
 

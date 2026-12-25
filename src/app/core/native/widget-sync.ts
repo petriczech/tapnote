@@ -97,7 +97,7 @@ export class WidgetSync {
     for (const toggle of toggles) {
       const task = await this.repository.get(toggle.id);
       if (task && task.done !== toggle.done) {
-        await this.actions.update(task, { done: toggle.done, completedAt: toggle.done ? toggle.at : undefined });
+        await (toggle.done ? this.actions.complete(task.id, toggle.at) : this.actions.toggleDone(task));
       }
     }
     this.applied.next();

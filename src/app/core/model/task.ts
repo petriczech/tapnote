@@ -6,6 +6,8 @@ export interface TaskStep {
   done: boolean;
 }
 
+export type TaskRepeat = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly';
+
 export interface Task {
   id: string;
   title: string;
@@ -13,6 +15,10 @@ export interface Task {
   important: boolean;
   // Datum bez času (RRRR-MM-DD)
   dueDate?: string;
+  // Opakování; po dokončení ho převezme nově založený úkol s dalším termínem. Bez termínu se nepoužije
+  repeat?: TaskRepeat;
+  // Původní den v měsíci (1–31) u měsíčního a ročního opakování, když ho kratší měsíc zkrátí
+  repeatDay?: number;
   // Datum, kdy byl úkol přidán do Můj den (RRRR-MM-DD)
   myDay?: string;
   steps: TaskStep[];
@@ -40,6 +46,8 @@ function isTaskStep(value: unknown): value is TaskStep {
   );
 }
 
+// Opakování se kontroluje jen jako text: záznam s hodnotou z novější verze aplikace by se jinak při synchronizaci
+// tiše zahodil a záloha by se odmítla celá; neznámá hodnota se chová jako úkol bez opakování
 export function isTask(value: unknown): value is Task {
   return (
     isRecord(value) &&
@@ -48,6 +56,8 @@ export function isTask(value: unknown): value is Task {
     typeof value['done'] === 'boolean' &&
     typeof value['important'] === 'boolean' &&
     isOptionalString(value['dueDate']) &&
+    isOptionalString(value['repeat']) &&
+    (value['repeatDay'] === undefined || Number.isInteger(value['repeatDay'])) &&
     isOptionalString(value['myDay']) &&
     Array.isArray(value['steps']) &&
     value['steps'].every(isTaskStep) &&

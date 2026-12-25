@@ -378,6 +378,13 @@ li.late::before {
   font-size: 0.8125rem;
 }
 
+.meta .repeat {
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+  vertical-align: -2px;
+}
+
 .meta .today {
   color: var(--primary);
   font-weight: 700;

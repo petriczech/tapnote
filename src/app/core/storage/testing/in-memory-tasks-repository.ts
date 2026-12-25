@@ -40,6 +40,26 @@ export class InMemoryTasksRepository extends TasksRepository {
     }
   }
 
+  async complete(id: string, changes: Partial<Omit<Task, 'id'>>, next?: Task): Promise<boolean | undefined> {
+    const task = this.tasks.get(id);
+    if (!task || task.done || task.deletedAt) {
+      return undefined;
+    }
+    await this.update(id, changes);
+    if (!next || this.tasks.has(next.id)) {
+      return false;
+    }
+    await this.put(next);
+    return true;
+  }
+
+  async undoComplete(id: string, changes: Partial<Omit<Task, 'id' | 'updatedAt'>>, next?: Task): Promise<void> {
+    if (next && this.tasks.get(next.id)?.updatedAt === next.updatedAt) {
+      await this.delete(next.id);
+    }
+    await this.update(id, { ...changes, updatedAt: new Date().toISOString() });
+  }
+
   async delete(id: string): Promise<void> {
     this.tasks.delete(id);
   }

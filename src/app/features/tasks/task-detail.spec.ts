@@ -7,6 +7,7 @@ import { CategoriesRepository } from '../../core/storage/categories-repository';
 import { TasksRepository } from '../../core/storage/tasks-repository';
 import { InMemoryCategoriesRepository } from '../../core/storage/testing/in-memory-categories-repository';
 import { InMemoryTasksRepository } from '../../core/storage/testing/in-memory-tasks-repository';
+import { Completed, TaskActions } from '../../core/tasks/task-actions';
 import { Undo } from '../../core/undo/undo';
 import { TaskDetail } from './task-detail';
 
@@ -156,7 +157,7 @@ describe('TaskDetail', () => {
     await vi.waitFor(() => expect(stored().myDay).toBe(localDate(new Date())));
     await fixture.whenStable();
     await change('input[type="date"]', '2026-11-02');
-    await change('select', 'home');
+    await change('.field:last-child select', 'home');
     await typeText('.note textarea', 'Kohoutek v koupelně');
     root.querySelector<HTMLButtonElement>('.star')?.click();
 
@@ -166,6 +167,154 @@ describe('TaskDetail', () => {
 
     await change('input[type="date"]', '');
     await vi.waitFor(() => expect('dueDate' in stored()).toBe(false));
+  });
+
+  it('fills today as the due date of a repeat and drops the repeat with the due date', async () => {
+    await render();
+    await vi.waitFor(() => expect(root.querySelector('.fields')).not.toBeNull());
+    const repeat = root.querySelector('.field select') as HTMLSelectElement;
+    expect([...repeat.options].map((option) => option.text)).toEqual(['Neopakovat', 'Denně', 'Každý pracovní den', 'Týdně', 'Měsíčně', 'Ročně']);
+
+    await change('.field select', 'weekly');
+    await vi.waitFor(() => expect(stored()).toMatchObject({ dueDate: localDate(new Date()), repeat: 'weekly' }));
+
+    // Zapamatovaný den se řídí ručně zvoleným termínem
+    await change('.field select', 'monthly');
+    await change('input[type="date"]', '2027-01-31');
+    await vi.waitFor(() => expect(stored()).toMatchObject({ dueDate: '2027-01-31', repeat: 'monthly', repeatDay: 31 }));
+    await change('input[type="date"]', '2027-02-15');
+    await vi.waitFor(() => expect(stored().repeatDay).toBe(15));
+
+    await change('input[type="date"]', '');
+    await vi.waitFor(() => expect('repeat' in stored()).toBe(false));
+    expect('repeatDay' in stored()).toBe(false);
+    await vi.waitFor(() => expect(repeat.value).toBe(''));
+
+    await change('.field select', 'daily');
+    await change('.field select', '');
+    await vi.waitFor(() => expect('repeat' in stored()).toBe(false));
+    expect(stored().dueDate).toBe(localDate(new Date()));
+  });
+
+  it('does not save a partly typed due date', async () => {
+    await repository.update('t', { dueDate: '2027-01-31', repeat: 'monthly', repeatDay: 31 });
+    await render();
+    await vi.waitFor(() => expect(root.querySelector('input[type="date"]')).not.toBeNull());
+
+    Object.defineProperty(root.querySelector('input[type="date"]'), 'validity', { value: { badInput: true } });
+    await change('input[type="date"]', '');
+
+    expect(stored()).toMatchObject({ dueDate: '2027-01-31', repeat: 'monthly', repeatDay: 31 });
+  });
+
+  it('returns the repeat selection when saving fails', async () => {
+    await render();
+    await vi.waitFor(() => expect(root.querySelector('.fields')).not.toBeNull());
+    vi.spyOn(repository, 'update').mockRejectedValue(new Error('update failed'));
+
+    await change('.field select', 'weekly');
+
+    await vi.waitFor(() => expect(root.querySelector('.status')?.textContent?.trim()).toBe('Změnu se nepodařilo uložit.'));
+    await vi.waitFor(() => expect(root.querySelector<HTMLSelectElement>('.field select')?.value).toBe(''));
+  });
+
+  it('takes today at the time of the change, not of opening the detail', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 21, 23), toFake: ['Date'] });
+    try {
+      await render();
+      await vi.waitFor(() => expect(root.querySelector('.fields')).not.toBeNull());
+      vi.setSystemTime(new Date(2026, 9, 22, 8));
+
+      await change('.field select', 'daily');
+
+      await vi.waitFor(() => expect(stored().dueDate).toBe('2026-10-22'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('saves the typed text before completing so that the next task takes it', async () => {
+    await repository.update('t', { dueDate: '2999-01-01', repeat: 'daily' });
+    await render();
+    await vi.waitFor(() => expect(root.querySelector('.note textarea')).not.toBeNull());
+
+    await typeText('.note textarea', 'Kohoutek kape');
+    root.querySelector<HTMLInputElement>('input[aria-label="Hotovo"]')?.click();
+
+    await vi.waitFor(() => expect(repository.tasks.size).toBe(2));
+    expect([...repository.tasks.values()].map((task) => task.note)).toEqual(['Kohoutek kape', 'Kohoutek kape']);
+  });
+
+  it('offers no Zpět when the task was completed elsewhere', async () => {
+    const undo = TestBed.inject(Undo);
+    await render();
+    await vi.waitFor(() => expect(root.querySelector('input[aria-label="Hotovo"]')).not.toBeNull());
+    await repository.update('t', { done: true, completedAt: '2026-10-20T10:00:00.000Z' });
+
+    root.querySelector<HTMLInputElement>('input[aria-label="Hotovo"]')?.click();
+    await vi.waitFor(() => expect(root.querySelector<HTMLSelectElement>('.field select')?.disabled).toBe(true));
+
+    expect(undo.message()).toBeUndefined();
+    expect(stored().completedAt).toBe('2026-10-20T10:00:00.000Z');
+  });
+
+  it('does not reopen a repeated task by the second click of a double click', async () => {
+    await repository.update('t', { dueDate: '2999-01-01', repeat: 'daily' });
+    await render();
+    await vi.waitFor(() => expect(root.querySelector('input[aria-label="Hotovo"]')).not.toBeNull());
+    const check = root.querySelector<HTMLInputElement>('input[aria-label="Hotovo"]') as HTMLInputElement;
+
+    check.click();
+    check.click();
+    await vi.waitFor(() => expect(repository.tasks.size).toBe(2));
+    await vi.waitFor(() => expect(check.checked).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(stored().done).toBe(true);
+    expect(check.checked).toBe(true);
+  });
+
+  it('keeps a repeat turned on elsewhere when the due date changes', async () => {
+    await repository.update('t', { dueDate: '2027-01-31' });
+    await render();
+    await vi.waitFor(() => expect(root.querySelector('.fields')).not.toBeNull());
+    await repository.update('t', { repeat: 'weekly' });
+
+    await change('input[type="date"]', '2027-02-15');
+
+    await vi.waitFor(() => expect(stored()).toMatchObject({ dueDate: '2027-02-15', repeat: 'weekly' }));
+  });
+
+  it('returns to the list when Zpět removes the open next task', async () => {
+    await repository.update('t', { dueDate: '2999-01-01', repeat: 'daily' });
+    const actions = TestBed.inject(TaskActions);
+    const completed = await actions.complete('t');
+    await render(completed?.next?.id);
+    await vi.waitFor(() => expect(root.querySelector('.fields')).not.toBeNull());
+    const undo = TestBed.inject(Undo);
+    undo.show('Úkol je hotový.', 't', () => actions.undoComplete(completed as Completed));
+
+    await undo.undo();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/tasks'], { queryParamsHandling: 'preserve', replaceUrl: true }));
+  });
+
+  it('completes a repeated task, shows the next due date and Zpět returns the repeat', async () => {
+    const undo = TestBed.inject(Undo);
+    await repository.update('t', { dueDate: '2999-01-01', repeat: 'daily' });
+    await render();
+    await vi.waitFor(() => expect(root.querySelector('input[aria-label="Hotovo"]')).not.toBeNull());
+
+    root.querySelector<HTMLInputElement>('input[aria-label="Hotovo"]')?.click();
+    await vi.waitFor(() => expect(undo.message()?.text).toBe('Úkol je hotový. Další termín: st 2. 1. 2999'));
+    expect(repository.tasks.size).toBe(2);
+    await vi.waitFor(() => expect(root.querySelector<HTMLSelectElement>('.field select')?.disabled).toBe(true));
+
+    await undo.undo();
+
+    expect(repository.tasks.size).toBe(1);
+    expect(stored()).toMatchObject({ done: false, dueDate: '2999-01-01', repeat: 'daily' });
+    await vi.waitFor(() => expect(root.querySelector<HTMLSelectElement>('.field select')?.value).toBe('daily'));
   });
 
   it('completes the task', async () => {

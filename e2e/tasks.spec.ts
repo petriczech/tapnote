@@ -65,6 +65,70 @@ test('úkoly: Zpět po dokončení a smazání', async ({ page, seed, axe }) => 
   await expect(open.locator('.title')).toHaveText(['Mléko', 'Sýr']);
 });
 
+// Opakování se nastaví v detailu, po dokončení se založí další úkol a Zpět ho zase odstraní
+test('úkoly: opakovaný úkol', async ({ page, seed, axe }) => {
+  await seed({ tasks: [{ id: 'a', title: 'Zalít kytky', steps: [{ id: 's', title: 'Napustit konev', done: true }] }] });
+  await page.goto('/task/a?view=all');
+  const repeat = page.getByRole('combobox', { name: 'Opakování' });
+  await repeat.selectOption('Týdně');
+  await expect(page.getByLabel('Termín')).toHaveValue('2026-10-21');
+  await axe('detail opakovaného úkolu');
+
+  await page.getByRole('link', { name: 'Úkoly', exact: true }).first().click();
+  const open = page.getByRole('list', { name: 'Úkoly', exact: true });
+  await expect(open.getByRole('listitem')).toContainText('Opakuje se');
+  await axe('seznam s opakovaným úkolem');
+  const check = page.getByRole('checkbox', { name: 'Hotovo: Zalít kytky' });
+  await check.click();
+  const bar = page.getByRole('status').filter({ hasText: /Úkol je/ });
+  await expect(bar).toContainText('Úkol je hotový. Další termín: st 28. 10.');
+  await expect(open.getByRole('listitem')).toContainText('st 28. 10.');
+  await expect(open.getByRole('listitem')).toContainText('0/1');
+  await expect(page.getByText('Hotové (1)')).toBeVisible();
+  await axe('seznam po dokončení opakovaného úkolu');
+
+  await bar.getByRole('button', { name: 'Zpět' }).click();
+  await expect(open.getByRole('listitem')).toContainText('Dnes');
+  await expect(page.getByText(/^Hotové \(/)).toHaveCount(0);
+
+  // Druhé kliknutí dvojkliku na stejném místě další úkol nedokončí
+  await check.dblclick({ delay: 50 });
+  await expect(open.getByRole('listitem')).toContainText('st 28. 10.');
+  await page.reload();
+  await expect(page.getByText('Hotové (1)')).toBeVisible();
+  await expect(open.getByRole('listitem')).toHaveCount(1);
+  await open.getByRole('link', { name: 'Zalít kytky' }).click();
+  await expect(repeat).toHaveValue('weekly');
+  const due = page.getByLabel('Termín');
+  await expect(due).toHaveValue('2026-10-28');
+
+  // Smazaná část data opakování nevypne
+  await due.focus();
+  await page.keyboard.press('Backspace');
+  await expect(due).toHaveValue('');
+  await page.reload();
+  await expect(due).toHaveValue('2026-10-28');
+  await expect(repeat).toHaveValue('weekly');
+
+  // Po opuštění nedopsaného data se vrátí uložené
+  await due.focus();
+  await page.keyboard.press('Backspace');
+  await expect(due).toHaveValue('');
+  await repeat.focus();
+  await expect(due).toHaveValue('2026-10-28');
+
+  // Smazání všech částí termín i opakování zruší
+  await due.focus();
+  for (const key of ['Backspace', 'ArrowRight', 'Backspace', 'ArrowRight', 'Backspace']) {
+    await page.keyboard.press(key);
+  }
+  await repeat.focus();
+  await expect(repeat).toHaveValue('');
+  await page.reload();
+  await expect(due).toHaveValue('');
+  await expect(repeat).toHaveValue('');
+});
+
 // Ruční pořadí v Můj den, Důležité a Vše: tah myší za úchyt ⠿, nabídka úchytu, mezerník a šipky; Naplánované bez úchytu
 test('úkoly: řazení úchytem a nabídkou úchytu', async ({ page, seed, axe }) => {
   const today = '2026-10-21';

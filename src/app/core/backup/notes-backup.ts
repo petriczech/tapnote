@@ -134,13 +134,15 @@ function normalizeTask(task: Task): Task | undefined {
   ) {
     return undefined;
   }
-  const { id, title, done, important, dueDate, myDay, note, categoryId, order } = task;
+  const { id, title, done, important, dueDate, repeat, repeatDay, myDay, note, categoryId, order } = task;
   return {
     id,
     title,
     done,
     important,
     ...(dueDate === undefined ? {} : { dueDate }),
+    ...(repeat === undefined ? {} : { repeat }),
+    ...(repeatDay === undefined ? {} : { repeatDay }),
     ...(myDay === undefined ? {} : { myDay }),
     steps: task.steps.map(({ id, title, done }) => ({ id, title, done })),
     note,

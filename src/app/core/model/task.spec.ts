@@ -26,7 +26,15 @@ describe('task', () => {
     expect(isTask({ ...task, order: '1' })).toBe(false);
     expect(isTask({ ...task, order: Infinity })).toBe(false);
     expect(isTask({ ...task, order: undefined })).toBe(true);
+    expect(isTask({ ...task, repeat: 1 })).toBe(false);
+    expect(isTask({ ...task, repeatDay: '31' })).toBe(false);
     expect(isTask(null)).toBe(false);
+  });
+});
+
+describe('task repeat from a newer version', () => {
+  it('stays valid so that the sync does not drop the record', () => {
+    expect(isTask({ ...createTask('1', 'Nakoupit', '2026-10-15T10:00:00.000Z'), repeat: 'hourly' })).toBe(true);
   });
 });
 

@@ -2,12 +2,13 @@ import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, i
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { Category } from '../../core/model/category';
-import { Task, TaskStep } from '../../core/model/task';
+import { Task, TaskRepeat, TaskStep } from '../../core/model/task';
 import { localDate } from '../../core/model/task-query';
+import { repeatFields, TASK_REPEATS } from '../../core/model/task-repeat';
 import { readShortcutsEnabled } from '../../core/shortcuts/shortcuts';
 import { CategoriesRepository } from '../../core/storage/categories-repository';
 import { TasksRepository } from '../../core/storage/tasks-repository';
-import { TaskActions } from '../../core/tasks/task-actions';
+import { Completed, doneMessage, TaskActions } from '../../core/tasks/task-actions';
 import { Undo } from '../../core/undo/undo';
 import { Split } from '../list/split';
 import { ICONS, ICONS_FILL, ICONS_REGULAR } from '../../core/icons/icons';
@@ -16,6 +17,8 @@ type TaskChanges = Parameters<TaskActions['update']>[1];
 
 // Text se ukládá průběžně po krátké pauze v psaní
 const TEXT_DEBOUNCE_MS = 400;
+// Druhé kliknutí dvojkliku by dokončený opakovaný úkol hned znovu otevřelo vedle založeného dalšího
+const DOUBLE_CLICK_MS = 500;
 
 @Component({
   selector: 'tn-task-detail',
@@ -102,7 +105,20 @@ const TEXT_DEBOUNCE_MS = 400;
             <path [attr.d]="icons.calendar" />
           </svg>
           <span class="label">Termín</span>
-          <input #due type="date" [value]="task.dueDate ?? ''" (change)="save({ dueDate: due.value || undefined })" />
+          <input #due type="date" [value]="task.dueDate ?? ''" (change)="setDue(due)" (blur)="onDueBlur(due)" />
+        </label>
+        <!-- Hotový úkol se už neopakuje, opakování nese další otevřený -->
+        <label class="field">
+          <svg class="icon" viewBox="0 0 256 256" aria-hidden="true">
+            <path [attr.d]="icons.repeat" />
+          </svg>
+          <span class="label">Opakování</span>
+          <select #repeat [disabled]="task.done" (change)="setRepeat(repeat)">
+            <option value="" [selected]="!task.repeat">Neopakovat</option>
+            @for (item of repeats; track item.repeat) {
+              <option [value]="item.repeat" [selected]="item.repeat === task.repeat">{{ item.label }}</option>
+            }
+          </select>
         </label>
         <label class="field">
           <span class="dot" aria-hidden="true"></span>
@@ -128,6 +144,7 @@ export class TaskDetail implements OnInit {
   protected readonly icons = ICONS;
   protected readonly iconsRegular = ICONS_REGULAR;
   protected readonly iconsFill = ICONS_FILL;
+  protected readonly repeats = TASK_REPEATS;
   readonly id = input.required<string>();
 
   private readonly repository = inject(TasksRepository);
@@ -162,6 +179,8 @@ export class TaskDetail implements OnInit {
   private textTimer?: ReturnType<typeof setTimeout>;
   // Ukládání jde za sebou a vždy z posledního načteného úkolu
   private saving = Promise.resolve();
+  // Kdy dokončení založilo další opakování (performance.now)
+  private repeatedAt = -Infinity;
 
   constructor() {
     // Seznam vedle detailu se obnoví po každém uložení i po zavření detailu a označí otevřený úkol
@@ -171,7 +190,11 @@ export class TaskDetail implements OnInit {
     });
     // Po vrácení dokončení z lišty Zpět se úkol načte znovu a fokus přejde z odstraněného tlačítka na zaškrtávátko
     this.undo.undone.pipe(takeUntilDestroyed()).subscribe(async (id) => {
-      await this.load();
+      // Zpět mohlo smazat právě otevřené další opakování
+      if (!(await this.load())) {
+        await this.router.navigate(['/tasks'], { queryParamsHandling: 'preserve', replaceUrl: true });
+        return;
+      }
       if (id === this.id()) {
         afterNextRender(() => this.host.querySelector<HTMLElement>('.head .check')?.focus(), { injector: this.injector });
       }
@@ -191,14 +214,27 @@ export class TaskDetail implements OnInit {
   }
 
   protected async toggleDone(event: Event): Promise<void> {
-    const before = this.task();
-    await this.save((task) => ({ done: !task.done, completedAt: task.done ? undefined : new Date().toISOString() }));
-    // Při chybě uložení se zaškrtnutí vrátí podle uloženého úkolu
-    if (this.failed() && event.target instanceof HTMLInputElement) {
+    // Rozepsaný text se uloží první, aby ho převzalo i další opakování
+    void this.flushText();
+    const clickedAt = performance.now();
+    const result: { completed?: Completed } = {};
+    await this.run(async (task) => {
+      if (task.done && clickedAt - this.repeatedAt < DOUBLE_CLICK_MS) {
+        return;
+      }
+      result.completed = await this.actions.toggleDone(task);
+      if (result.completed?.next) {
+        this.repeatedAt = performance.now();
+      }
+    });
+    const { completed } = result;
+    // Při chybě uložení nebo ignorovaném dvojkliku se zaškrtnutí vrátí podle uloženého úkolu
+    if (event.target instanceof HTMLInputElement) {
       event.target.checked = this.task()?.done ?? false;
-    } else if (before && !before.done) {
+    }
+    if (completed) {
       // Zpět jen po dokončení; vrátí původní stav a čas dokončení
-      this.undo.show('Úkol je hotový.', before.id, () => this.actions.update(before, { done: before.done, completedAt: before.completedAt }));
+      this.undo.show(doneMessage(completed), completed.before.id, () => this.actions.undoComplete(completed));
     }
   }
 
@@ -208,6 +244,42 @@ export class TaskDetail implements OnInit {
 
   protected toggleMyDay(): Promise<void> {
     return this.save((task) => ({ myDay: task.myDay === this.today ? undefined : this.today }));
+  }
+
+  // Bez termínu se úkol opakovat nemůže; nedopsané datum hlásí prázdnou hodnotu, proto se neukládá
+  protected async setDue({ value, validity }: HTMLInputElement): Promise<void> {
+    if (validity.badInput) {
+      return;
+    }
+    // Opakování z uloženého úkolu, otevřený detail nemusí znát změnu z jiného zařízení
+    await this.run(async ({ id }) => {
+      const task = await this.repository.get(id);
+      if (task) {
+        await this.actions.update(task, { dueDate: value || undefined, ...repeatFields(value ? task.repeat : undefined, value) });
+      }
+    });
+  }
+
+  // Po opuštění nedopsaného data se vrátí uložené; smazání po částech změnu ohlásí jen u první, proto se uloží až tady
+  protected async onDueBlur(input: HTMLInputElement): Promise<void> {
+    if (input.validity.badInput) {
+      input.value = this.task()?.dueDate ?? '';
+    } else if (!input.value && this.task()?.dueDate) {
+      await this.setDue(input);
+    }
+  }
+
+  // Opakování se počítá od termínu, chybějící se doplní dneškem
+  protected async setRepeat(select: HTMLSelectElement): Promise<void> {
+    const repeat = (select.value || undefined) as TaskRepeat | undefined;
+    await this.save((task) => {
+      const dueDate = task.dueDate ?? localDate(new Date());
+      return { ...(repeat ? { dueDate } : {}), ...repeatFields(repeat, dueDate) };
+    });
+    // Při chybě uložení se výběr vrátí podle uloženého úkolu
+    if (this.failed()) {
+      select.value = this.task()?.repeat ?? '';
+    }
   }
 
   protected queueText(field: 'title' | 'note', value: string): void {
@@ -306,6 +378,10 @@ export class TaskDetail implements OnInit {
 
   // Změny se počítají z posledního uloženého stavu, aby se rychlé akce nepřepsaly
   protected save(changes: TaskChanges | ((task: Task) => TaskChanges)): Promise<void> {
+    return this.run((task) => this.actions.update(task, typeof changes === 'function' ? changes(task) : changes));
+  }
+
+  private run(action: (task: Task) => Promise<void>): Promise<void> {
     this.saving = this.saving.then(async () => {
       const task = this.task();
       if (!task) {
@@ -314,7 +390,7 @@ export class TaskDetail implements OnInit {
       this.failed.set(false);
       this.status.set('');
       try {
-        await this.actions.update(task, typeof changes === 'function' ? changes(task) : changes);
+        await action(task);
       } catch {
         this.failed.set(true);
         this.status.set('Změnu se nepodařilo uložit.');

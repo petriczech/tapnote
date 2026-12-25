@@ -8,6 +8,7 @@ import { createTask } from '../model/task';
 import { CategoriesRepository } from './categories-repository';
 import { DexieCategoriesRepository } from './dexie-categories-repository';
 import { DexieNotesRepository } from './dexie-notes-repository';
+import { TaskActions } from '../tasks/task-actions';
 import { DexieTasksRepository } from './dexie-tasks-repository';
 import { NotesRepository } from './notes-repository';
 import { FLUSH_EVENT } from './flush-event';
@@ -342,6 +343,58 @@ describe('Dexie outbox', () => {
     // Import s nahrazením: odebrané záznamy se smažou, nové se uloží
     await notes.replaceAll([createNote('d')]);
     expect(await queued()).toEqual(['notes/a:delete', 'notes/d:put']);
+  });
+
+  it('completes a repeated task with the next one in one transaction, queued both ways', async () => {
+    const task = createTask('a', 'A', '2026-10-15T10:00:00.000Z');
+    const next = createTask('b', 'B', '2026-10-16T10:00:00.000Z');
+    await tasks.put({ ...task, repeat: 'daily' });
+    await outbox.clear();
+
+    expect(await tasks.complete('a', { done: true, repeat: undefined }, next)).toBe(true);
+    expect(await tasks.get('a')).toEqual({ ...task, done: true });
+    expect(await queued()).toEqual(['tasks/a:put', 'tasks/b:put']);
+
+    // Další úkol z jiného zařízení se nepřepíše
+    await tasks.update('b', { title: 'Upravený' });
+    expect(await tasks.complete('a', { done: true }, next)).toBeUndefined();
+    await tasks.update('a', { done: false });
+    expect(await tasks.complete('a', { done: true }, next)).toBe(false);
+    expect((await tasks.get('b'))?.title).toBe('Upravený');
+
+    // Znovu založený po vrácení se odešle jako zápis, ne jako smazání
+    await tasks.undoComplete('a', { done: false }, next);
+    expect(await queued()).toEqual(['tasks/a:put', 'tasks/b:delete']);
+    // Vrácený úkol se zapisuje až po smazání, aby další založený z něj byl novější než náhrobek
+    const [reopened, deleted] = await outbox.pending();
+    expect(deleted.at < reopened.at).toBe(true);
+    expect(((await tasks.get('a'))?.updatedAt as string) >= deleted.at).toBe(true);
+    await tasks.complete('a', { done: true }, next);
+    expect(await queued()).toEqual(['tasks/a:put', 'tasks/b:put']);
+  });
+
+  it('completes a task once in two concurrent calls', async () => {
+    await tasks.put({ ...createTask('a', 'A', '2026-10-15T10:00:00.000Z'), dueDate: '2026-10-19', repeat: 'daily' });
+    const actions = TestBed.inject(TaskActions);
+
+    const results = await Promise.all([actions.complete('a', '2026-10-19T10:00:00.000Z'), actions.complete('a', '2026-10-20T10:00:00.000Z')]);
+
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect((await tasks.get('a'))?.completedAt).toBe('2026-10-19T10:00:00.000Z');
+    expect(await tasks.getAll()).toHaveLength(2);
+  });
+
+  it('keeps the task open when the next one cannot be stored', async () => {
+    await tasks.put(createTask('a', 'A', '2026-10-15T10:00:00.000Z'));
+    await outbox.clear();
+
+    // Funkci IndexedDB neuloží (DataCloneError)
+    const broken = { ...createTask('b', 'B', '2026-10-16T10:00:00.000Z'), note: (() => '') as unknown as string };
+    await expect(tasks.complete('a', { done: true }, broken)).rejects.toThrow();
+
+    expect((await tasks.get('a'))?.done).toBe(false);
+    expect(await tasks.get('b')).toBeUndefined();
+    expect(await queued()).toEqual([]);
   });
 
   it('enqueues task and category writes', async () => {

@@ -25,7 +25,7 @@ import { Reorder, ReorderMove } from '../../core/reorder/reorder';
 import { CategoriesRepository } from '../../core/storage/categories-repository';
 import { TasksRepository } from '../../core/storage/tasks-repository';
 import { isPlainKey, readShortcutsEnabled } from '../../core/shortcuts/shortcuts';
-import { NewTaskFields, TaskActions } from '../../core/tasks/task-actions';
+import { Completed, doneMessage, NewTaskFields, TaskActions } from '../../core/tasks/task-actions';
 import { Undo } from '../../core/undo/undo';
 import { BottomNav } from '../list/bottom-nav';
 import { Confetti } from './confetti';
@@ -33,6 +33,8 @@ import { ICONS, ICONS_FILL } from '../../core/icons/icons';
 
 // Délka animace konfet (tn-confetti), pak se prvek odstraní
 const CONFETTI_MS = 800;
+// Druhé kliknutí dvojkliku po dokončení padne na další opakování, které se objeví na stejném místě
+const DOUBLE_CLICK_MS = 500;
 
 @Component({
   selector: 'tn-tasks-page',
@@ -194,7 +196,10 @@ const CONFETTI_MS = 800;
               @if (task.dueDate) {
                 <span [class.today]="task.dueDate === today()" [class.overdue]="!task.done && task.dueDate < today()">{{
                   dueText(task.dueDate)
-                }}</span>
+                }}@if (task.repeat) {
+                  <svg class="icon repeat" viewBox="0 0 256 256" aria-hidden="true"><path [attr.d]="icons.repeat" /></svg>
+                  <span class="visually-hidden">Opakuje se</span>
+                }</span>
               }
               @if (categoryOf(task); as item) {
                 <span class="cat">
@@ -340,6 +345,8 @@ export class TasksPage implements OnInit {
   protected readonly announcement = signal('');
   // Místo konfet po dokončení úkolu
   protected readonly burst = signal<{ x: number; y: number } | undefined>(undefined);
+  // Naposledy založené další opakování a čas, kdy se ukázalo (performance.now)
+  private created?: { id: string; at: number };
   private burstTimer?: ReturnType<typeof setTimeout>;
   private midnightTimer?: ReturnType<typeof setTimeout>;
 
@@ -559,17 +566,26 @@ export class TasksPage implements OnInit {
   }
 
   protected async toggleDone(task: Task, event?: Event): Promise<void> {
+    if (event?.target instanceof HTMLInputElement && task.id === this.created?.id && performance.now() - this.created.at < DOUBLE_CLICK_MS) {
+      event.target.checked = task.done;
+      return;
+    }
     const index = this.list().open.findIndex((item) => item.id === task.id);
     // Konfety ze středu kroužku jen při dokončení
     const rect = event?.target instanceof HTMLElement ? event.target.getBoundingClientRect() : undefined;
-    if (await this.run(() => this.actions.toggleDone(task))) {
-      this.announcement.set(task.done ? `Úkol ${task.title} znovu otevřen` : `Úkol ${task.title} hotov`);
-      if (!task.done && rect) {
-        this.celebrate(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      }
-      // Zpět jen po dokončení; vrátí původní stav a čas dokončení (bez konfet, ty patří jen k zaškrtnutí)
-      if (!task.done) {
-        this.undo.show('Úkol je hotový.', task.id, () => this.actions.update(task, { done: task.done, completedAt: task.completedAt }));
+    const result: { completed?: Completed } = {};
+    if (await this.run(async () => (result.completed = await this.actions.toggleDone(task)))) {
+      const { completed } = result;
+      if (task.done) {
+        this.announcement.set(`Úkol ${task.title} znovu otevřen`);
+      } else if (completed) {
+        this.announcement.set(`Úkol ${task.title} hotov`);
+        if (rect) {
+          this.celebrate(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        }
+        this.created = completed.next && { id: completed.next.id, at: performance.now() };
+        // Zpět jen po dokončení; vrátí původní stav a čas dokončení (bez konfet, ty patří jen k zaškrtnutí)
+        this.undo.show(doneMessage(completed), task.id, () => this.actions.undoComplete(completed));
       }
     } else if (event?.target instanceof HTMLInputElement) {
       // Při chybě uložení se zaškrtnutí vrátí podle uloženého stavu

@@ -302,6 +302,59 @@ describe('TasksPage', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('li[data-id="a"] .check')));
   });
 
+  it('does not complete the next task by the second click of a double click', async () => {
+    await repository.update('a', { dueDate: '2999-01-01', repeat: 'daily' });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    await render('all');
+    root.querySelector<HTMLInputElement>('li[data-id="a"] .check')?.click();
+    const next = () => root.querySelector<HTMLInputElement>('.tasks li:not(.done) .check[aria-label="Hotovo: Úkol a"]') as HTMLInputElement;
+    await vi.waitFor(() => expect(next()?.closest('li')?.dataset['id']).not.toBe('a'));
+
+    now.mockReturnValue(1400);
+    next().click();
+    await fixture.whenStable();
+    expect(next().checked).toBe(false);
+    expect([...repository.tasks.values()].filter((item) => item.title === 'Úkol a')).toHaveLength(2);
+
+    now.mockReturnValue(1600);
+    next().click();
+    await vi.waitFor(() => expect([...repository.tasks.values()].filter((item) => item.title === 'Úkol a')).toHaveLength(3));
+    now.mockRestore();
+  });
+
+  it('keeps the first Zpět when the task is already done', async () => {
+    const undo = TestBed.inject(Undo);
+    await render();
+    undo.show('První', 'a', () => Promise.resolve());
+    await repository.update('a', { done: true, completedAt: '2026-10-20T10:00:00.000Z' });
+
+    root.querySelector<HTMLInputElement>('li[data-id="a"] .check')?.click();
+    await vi.waitFor(() => expect(titles()).toEqual([]));
+
+    expect(undo.message()?.text).toBe('První');
+    expect(root.querySelector('tn-confetti')).toBeNull();
+    undo.hide();
+  });
+
+  it('completes a repeated task, lists the next one and Zpět removes it', async () => {
+    await repository.update('a', { dueDate: '2999-01-01', repeat: 'daily' });
+    const undo = TestBed.inject(Undo);
+    await render('all');
+    expect(root.querySelector('li[data-id="a"] .meta')?.textContent).toContain('Opakuje se');
+    expect(root.querySelector('li[data-id="bb"]')?.textContent).not.toContain('Opakuje se');
+
+    root.querySelector<HTMLInputElement>('li[data-id="a"] .check')?.click();
+    await vi.waitFor(() => expect(undo.message()?.text).toBe('Úkol je hotový. Další termín: st 2. 1. 2999'));
+    await vi.waitFor(() => expect(titles()).toEqual(['Úkol a', 'Úkol bb']));
+    expect(root.querySelector('li[data-id="a"]')?.classList).toContain('done');
+
+    await undo.undo();
+
+    expect(repository.tasks.get('a')).toMatchObject({ done: false, repeat: 'daily' });
+    await vi.waitFor(() => expect(root.querySelectorAll('.tasks li:not(.done)')).toHaveLength(2));
+    await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('li[data-id="a"] .check')));
+  });
+
   it('reloads and focuses a task restored from the trash by Zpět', async () => {
     await repository.update('a', { deletedAt: '2026-10-20T10:00:00.000Z' });
     await render();

@@ -304,6 +304,16 @@ Stav: přepracování Noir (kroky 0–11), desktop (15–20), drag & drop (21–
   - Android: service worker se v APK nenainstaluje (Capacitor nevrátí `favicon.ico`), takže upozornění na novou verzi se tam neukáže; nová verze se po aktualizaci načte hned, nevadí to
   - vzácné: počet odmítnutých záznamů uvázne, když smazání odmítnutého záznamu přebije novější úprava z jiného zařízení (`apply()` v `sync.service.ts`)
 
+### Opakované úkoly (25. 12. 2026)
+
+- ✅ Pole „Opakování“ v detailu (denně, každý pracovní den, týdně, měsíčně, ročně); dokončený úkol zůstane v hotových a založí se další s termínem počítaným od původního, zmeškané se přeskočí; Zpět další úkol odstraní; platí i pro odškrtnutí ve widgetu po otevření appky (na telefonu neověřeno, potřebuje nové APK)
+- Známá omezení:
+  - Zpět na jednom zařízení a pozdější dokončení téhož úkolu na druhém, které bylo celou dobu offline: další úkol se nezaloží a řada skončí
+  - dvě zařízení offline dokončí po sobě dva úkoly řady v různé dny (nebo jedno předtím změní termín): zůstanou dva další úkoly a přebytečný je potřeba smazat
+  - opakování znovu zapnuté na znovu otevřeném úkolu se stejným termínem další úkol nezaloží, pokud ten původní pořád existuje (i hotový nebo v koši)
+  - hotový a další úkol mají stejné ruční pořadí, takže přesun jiného úkolu mezi ně přečísluje i ostatní
+- Návrhy: vlastní intervaly („každé 2 týdny“, „po a čt“)
+
 ### Grafický balíček (25. 12. 2026)
 
 - ✅ G1 Úkoly na mobilu: Termín, Kategorie a Důležité se ukážou až při psaní (jen CSS do 899 px)

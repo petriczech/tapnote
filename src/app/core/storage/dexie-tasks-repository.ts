@@ -31,6 +31,30 @@ export class DexieTasksRepository extends TasksRepository {
     await this.db.tasks.bulkUpdate(updates.map(({ id, changes }) => ({ key: id, changes })));
   }
 
+  complete(id: string, changes: Partial<Omit<Task, 'id'>>, next?: Task): Promise<boolean | undefined> {
+    return this.db.transaction('rw', this.db.tasks, async () => {
+      const task = await this.db.tasks.get(id);
+      if (!task || task.done || task.deletedAt) {
+        return undefined;
+      }
+      await this.db.tasks.update(id, changes);
+      if (!next || (await this.db.tasks.get(next.id))) {
+        return false;
+      }
+      await this.db.tasks.add(next);
+      return true;
+    });
+  }
+
+  undoComplete(id: string, changes: Partial<Omit<Task, 'id' | 'updatedAt'>>, next?: Task): Promise<void> {
+    return this.db.transaction('rw', this.db.tasks, async () => {
+      if (next && (await this.db.tasks.get(next.id))?.updatedAt === next.updatedAt) {
+        await this.db.tasks.delete(next.id);
+      }
+      await this.db.tasks.update(id, { ...changes, updatedAt: new Date().toISOString() });
+    });
+  }
+
   delete(id: string): Promise<void> {
     return this.db.tasks.delete(id);
   }
