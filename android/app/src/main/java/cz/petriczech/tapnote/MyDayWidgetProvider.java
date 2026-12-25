@@ -36,7 +36,7 @@ public class MyDayWidgetProvider extends AppWidgetProvider {
         MyDayWidgetStore.refresh(context);
     }
 
-    // Půlnoc a změna času nebo pásma: přepočítá se, zda snapshot patří k dnešku
+    // Půlnoc a změna času nebo pásma: znovu se vyberou úkoly pro aktuální datum
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);

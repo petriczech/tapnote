@@ -7,11 +7,13 @@ import { localDate, queryTasks } from '../model/task-query';
 import { TasksRepository } from '../storage/tasks-repository';
 import { TaskActions } from '../tasks/task-actions';
 
-// Řádek widgetu „Můj den“
+// Řádek widgetu „Můj den“; podle dat widget vybírá úkoly pro aktuální den sám, i po půlnoci bez otevření aplikace
 export interface WidgetTask {
   id: string;
   title: string;
   important: boolean;
+  myDay?: string;
+  dueDate?: string;
 }
 
 // Odškrtnutí ve widgetu čekající na přenos do aplikace
@@ -23,15 +25,18 @@ export interface WidgetToggle {
 
 // Nativní plugin v android/…/WidgetBridgePlugin.java
 interface WidgetBridgePlugin {
-  sync(options: { tasks: WidgetTask[]; date: string }): Promise<void>;
+  sync(options: { tasks: WidgetTask[] }): Promise<void>;
   takeToggles(): Promise<{ toggles: WidgetToggle[] }>;
 }
 
 export const WidgetBridge = registerPlugin<WidgetBridgePlugin>('WidgetBridge');
 
-// Otevřené úkoly Můj den ve stejném pořadí jako v aplikaci
+// Otevřené úkoly, které jsou nebo někdy budou v Můj den, ve stejném pořadí jako v aplikaci; výběr pro konkrétní den
+// dělá MyDayWidgetStore.inMyDay()
 export function widgetTasks(tasks: Task[], today: string): WidgetTask[] {
-  return queryTasks(tasks, 'today', today).open.map(({ id, title, important }) => ({ id, title, important }));
+  return queryTasks(tasks, 'all', today)
+    .open.filter(({ myDay, dueDate }) => dueDate !== undefined || (myDay !== undefined && myDay >= today))
+    .map(({ id, title, important, myDay, dueDate }) => ({ id, title, important, myDay, dueDate }));
 }
 
 // Widget nevidí do IndexedDB: aplikace mu zrcadlí snapshot a po spuštění a návratu převezme odškrtnutí z widgetu
@@ -50,7 +55,7 @@ export class WidgetSync {
     liveQuery(() => this.repository.getAll()).subscribe({ next: (tasks) => void this.sync(tasks), error: () => undefined });
   }
 
-  // Po návratu se převezmou odškrtnutí a obnoví se i datum (přes půlnoc se Můj den mění bez změny úkolů)
+  // Po spuštění a návratu se převezmou odškrtnutí z widgetu a snapshot se obnoví
   async refresh(): Promise<void> {
     await this.applyToggles();
     await this.sync(await this.repository.getAll());
@@ -69,7 +74,6 @@ export class WidgetSync {
   }
 
   private sync(tasks: Task[]): Promise<void> {
-    const date = localDate(new Date());
-    return WidgetBridge.sync({ tasks: widgetTasks(tasks, date), date }).catch(() => undefined);
+    return WidgetBridge.sync({ tasks: widgetTasks(tasks, localDate(new Date())) }).catch(() => undefined);
   }
 }

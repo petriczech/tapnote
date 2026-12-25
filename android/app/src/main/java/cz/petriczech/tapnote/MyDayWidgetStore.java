@@ -8,13 +8,12 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// Snapshot úkolů Můj den a fronta odškrtnutí v SharedPreferences, sdílené widgetem a pluginem WidgetBridge
+// Snapshot otevřených úkolů s datem a fronta odškrtnutí v SharedPreferences, sdílené widgetem a pluginem WidgetBridge
 final class MyDayWidgetStore {
 
     private static final String PREFS = "my_day_widget";
     private static final String TASKS = "tasks";
     private static final String TOGGLES = "toggles";
-    private static final String DATE = "date";
     static final String ACTION_MIDNIGHT = "cz.petriczech.tapnote.MY_DAY_MIDNIGHT";
 
     private MyDayWidgetStore() {}
@@ -23,16 +22,28 @@ final class MyDayWidgetStore {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    // Snapshot z jiného dne se nezobrazí (Můj den se o půlnoci mění bez změny úkolů)
+    // Úkoly Můj den pro aktuální datum; o půlnoci se výběr mění i bez otevření aplikace
     static synchronized JSONArray tasks(Context context) {
-        if (!today().equals(prefs(context).getString(DATE, ""))) {
-            return new JSONArray();
+        JSONArray all = parse(prefs(context).getString(TASKS, "[]"));
+        String today = today();
+        JSONArray result = new JSONArray();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject task = all.optJSONObject(i);
+            if (task != null && inMyDay(task.optString("myDay"), task.optString("dueDate"), today)) {
+                result.put(task);
+            }
         }
-        return parse(prefs(context).getString(TASKS, "[]"));
+        return result;
+    }
+
+    // Stejné pravidlo jako pohled 'today' v src/app/core/model/task-query.ts pro otevřené úkoly:
+    // přidané na dnešek, s dnešním termínem nebo po termínu; chybějící datum je prázdný řetězec
+    static boolean inMyDay(String myDay, String dueDate, String today) {
+        return myDay.equals(today) || (!dueDate.isEmpty() && dueDate.compareTo(today) <= 0);
     }
 
     // Úkoly odškrtnuté ve widgetu, které aplikace ještě nepřevzala, se do snapshotu nevracejí
-    static synchronized void saveTasks(Context context, JSONArray tasks, String date) {
+    static synchronized void saveTasks(Context context, JSONArray tasks) {
         java.util.Set<String> pending = new java.util.HashSet<>();
         JSONArray toggles = parse(prefs(context).getString(TOGGLES, "[]"));
         for (int i = 0; i < toggles.length(); i++) {
@@ -48,13 +59,14 @@ final class MyDayWidgetStore {
                 rest.put(task);
             }
         }
-        prefs(context).edit().putString(TASKS, rest.toString()).putString(DATE, date).apply();
+        prefs(context).edit().putString(TASKS, rest.toString()).apply();
         refresh(context);
     }
 
     // Úkol zmizí ze seznamu hned a odškrtnutí počká ve frontě, než si ho aplikace převezme
     static synchronized void markDone(Context context, String id) {
-        JSONArray tasks = tasks(context);
+        // Celý snapshot, ne jen dnešní výběr, aby zůstaly i úkoly na další dny
+        JSONArray tasks = parse(prefs(context).getString(TASKS, "[]"));
         JSONArray rest = new JSONArray();
         for (int i = 0; i < tasks.length(); i++) {
             JSONObject task = tasks.optJSONObject(i);

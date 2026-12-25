@@ -11,10 +11,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "WidgetBridge")
 public class WidgetBridgePlugin extends Plugin {
 
-    // Aplikace zrcadlí otevřené úkoly Můj den do widgetu
+    // Aplikace zrcadlí do widgetu otevřené úkoly s datem, Můj den z nich vybere widget
     @PluginMethod
     public void sync(PluginCall call) {
-        MyDayWidgetStore.saveTasks(getContext(), call.getArray("tasks", new JSArray()), call.getString("date", ""));
+        MyDayWidgetStore.saveTasks(getContext(), call.getArray("tasks", new JSArray()));
         call.resolve();
     }
 

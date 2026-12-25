@@ -20,18 +20,26 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
 }
 
 describe('widgetTasks', () => {
-  it('maps open Můj den tasks in app order', () => {
+  it('maps open tasks that are or will be in Můj den in app order', () => {
     const tasks = [
       task('a', { myDay: TODAY, order: 2, important: true }),
       task('b', { dueDate: TODAY, order: 1 }),
       task('done', { myDay: TODAY, done: true }),
       task('trash', { myDay: TODAY, deletedAt: '2026-10-25T10:00:00.000Z' }),
-      task('other', { myDay: '2026-10-25' }),
+      task('yesterday', { myDay: '2026-10-25' }),
+      task('plain'),
+      // Zítřejší termín a úkol po termínu ukáže widget po půlnoci sám
+      task('tomorrow', { dueDate: '2026-10-27', order: 4 }),
+      task('overdue', { myDay: '2026-10-25', dueDate: '2026-10-25', order: 3 }),
+      task('later', { myDay: '2026-10-28', order: 5 }),
     ];
 
     expect(widgetTasks(tasks, TODAY)).toEqual([
-      { id: 'b', title: 'Úkol b', important: false },
-      { id: 'a', title: 'Úkol a', important: true },
+      { id: 'b', title: 'Úkol b', important: false, dueDate: TODAY },
+      { id: 'a', title: 'Úkol a', important: true, myDay: TODAY },
+      { id: 'overdue', title: 'Úkol overdue', important: false, myDay: '2026-10-25', dueDate: '2026-10-25' },
+      { id: 'tomorrow', title: 'Úkol tomorrow', important: false, dueDate: '2026-10-27' },
+      { id: 'later', title: 'Úkol later', important: false, myDay: '2026-10-28' },
     ]);
   });
 });
@@ -85,7 +93,7 @@ describe('WidgetSync', () => {
     await repository.put(task('a', { myDay: today }));
 
     await sync.start();
-    expect(WidgetBridge.sync).toHaveBeenCalledWith({ tasks: [{ id: 'a', title: 'Úkol a', important: false }], date: today });
+    expect(WidgetBridge.sync).toHaveBeenCalledWith({ tasks: [{ id: 'a', title: 'Úkol a', important: false, myDay: today }] });
     expect(App.addListener).toHaveBeenCalledWith('resume', expect.any(Function));
 
     await sync.refresh();
