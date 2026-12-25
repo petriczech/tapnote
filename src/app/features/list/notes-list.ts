@@ -216,6 +216,10 @@ function dateLabel(iso: string, today: string): string {
           <p class="empty" role="alert">Poznámky se nepodařilo načíst.</p>
         } @else {
           <p class="empty">{{ queryParam() ? 'Nic nenalezeno pro „' + query().trim() + '“' : tag() ? 'Žádné poznámky s tagem #' + tag() : activeCategory() ? 'Žádné poznámky v kategorii ' + activeCategory()!.name : current().empty }}</p>
+          <!-- Vedle poznámky bez odkazu, zavřel by ji; replaceUrl, aby Zpět nevrátilo adresu s hledáním bez jeho textu v poli -->
+          @if (!pane() && (queryParam() || tag() || activeCategory())) {
+            <a class="empty-action" routerLink="/notes" [queryParams]="{ view: viewParam() }" replaceUrl (click)="clearFilters()">Zrušit filtry</a>
+          }
         }
       </div>
     } @else {
@@ -556,30 +560,7 @@ function dateLabel(iso: string, today: string): string {
     }
 
     .empty-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
       margin-top: 96px;
-      padding: 0 16px;
-      text-align: center;
-    }
-
-    .empty-state .icon {
-      box-sizing: content-box;
-      width: 56px;
-      height: 56px;
-      padding: 32px;
-      border-radius: 50%;
-      background: var(--primary-container);
-      color: var(--on-primary-container);
-    }
-
-    .empty {
-      margin: 0;
-      font-family: var(--title-font);
-      font-size: 1.25rem;
-      font-weight: 700;
     }
 
     // Záhlaví sekce mono verzálkami, počet vpravo
@@ -976,6 +957,13 @@ export class NotesList implements OnInit {
       () => this.router.navigate([], { ...this.queryUrlOptions(), replaceUrl: true }),
       URL_DEBOUNCE_MS,
     );
+  }
+
+  // Odkaz z prázdného stavu po kliknutí zmizí, fokus proto přejde na nadpis; adresu mění odkaz
+  protected clearFilters(): void {
+    clearTimeout(this.urlTimer);
+    this.query.set('');
+    this.host.querySelector<HTMLElement>('h1')?.focus();
   }
 
   // Nezapsané hledání se před odchodem uloží do aktuální položky historie

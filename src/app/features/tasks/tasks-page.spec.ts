@@ -339,8 +339,27 @@ describe('TasksPage', () => {
 
     fixture.componentRef.setInput('view', 'planned');
     await fixture.whenStable();
-    expect(titles()).toEqual(['Úkol eeeee']);
+    expect(titles('.open')).toEqual(['Úkol eeeee']);
     expect(root.querySelector('.grip')).toBeNull();
+    const heading = root.querySelector('h2.group');
+    expect(heading?.textContent).toBe('Dnes');
+    expect(root.querySelector('.open')?.getAttribute('aria-labelledby')).toBe(heading?.id);
+  });
+
+  it('offers the next step in an empty view', async () => {
+    await render('planned');
+    await repository.update('ccc', { dueDate: undefined });
+    TestBed.inject(WidgetSync).applied.next();
+    await vi.waitFor(() => expect(root.querySelector('.empty')?.textContent).toBe('Žádné naplánované úkoly'));
+    expect(root.querySelector('a.empty-action')?.getAttribute('href')).toBe('/tasks?view=all');
+
+    await repository.replaceAll([]);
+    TestBed.inject(WidgetSync).applied.next();
+    await vi.waitFor(() => expect(root.querySelector('button.empty-action')?.textContent).toBe('Přidat úkol'));
+
+    fixture.componentRef.setInput('pane', true);
+    await fixture.whenStable();
+    expect(root.querySelector('.empty-action')).toBeNull();
   });
 
   it('moves a task from the grip menu and keeps the focus on its grip', async () => {

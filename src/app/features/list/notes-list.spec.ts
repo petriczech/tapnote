@@ -265,6 +265,7 @@ describe('NotesList', () => {
     menuButton('archived', 'Vrátit z archivu').click();
 
     await vi.waitFor(() => expect(root.querySelector('.empty')?.textContent).toBe('Archiv je prázdný'));
+    expect(root.querySelector('.empty-action')).toBeNull();
     await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('h1')));
   });
 
@@ -293,6 +294,7 @@ describe('NotesList', () => {
     await render({ tag: 'nic' });
 
     expect(root.querySelector('.empty')?.textContent).toBe('Žádné poznámky s tagem #nic');
+    expect(root.querySelector('a.empty-action')?.getAttribute('href')).toBe('/notes');
   });
 
   it('reports a failed action and keeps focus on the note', async () => {

@@ -179,6 +179,13 @@ h1:focus:not(:focus-visible) {
   padding: 8px 16px 4px;
 }
 
+// Na mobilu se vlastnosti ukážou až při psaní, aby byl seznam výš; vybraná vlastnost, otevřená nabídka nebo fokus je drží zobrazené
+@media (max-width: 899px) {
+  .add:has(input:placeholder-shown) + .quick:not(:has(.set, :popover-open), :focus-within) {
+    display: none;
+  }
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -258,15 +265,6 @@ h1:focus:not(:focus-visible) {
 .error {
   margin: 12px 16px 0;
   color: var(--error);
-}
-
-.empty {
-  margin: 48px 16px;
-  color: var(--on-surface-variant);
-  font-family: var(--title-font);
-  font-size: 1.125rem;
-  font-weight: 700;
-  text-align: center;
 }
 
 .tasks {

@@ -107,3 +107,21 @@ test('poznámky: kurzor zůstane po změně v jiné záložce', async ({ page, s
   await expect(editor).toHaveValue(`Nahoře\n${content}\nkonec`);
   expect(await state()).toEqual([caret + 7, caret + 7, 600]);
 });
+
+// Prázdný výsledek hledání nabídne zrušení filtrů; Zpět pak nevrátí adresu se zrušeným hledáním
+test('poznámky: zrušení filtrů z prázdného výsledku', async ({ page, seed, axe }) => {
+  await seed({ notes: [{ id: 'a', title: 'Nákup', content: 'Nákup' }] });
+  await page.goto('/tasks');
+  await page.goto('/notes');
+  const search = page.getByRole('searchbox', { name: 'Hledat' });
+  await search.fill('xyz');
+  await expect(page).toHaveURL(/q=xyz/);
+  await axe('hledání bez výsledku');
+  await page.getByRole('link', { name: 'Zrušit filtry' }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await expect(search).toHaveValue('');
+  await expect(page.locator('h1')).toBeFocused();
+  await expect(page.locator('.notes li')).toHaveCount(1);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/tasks$/);
+});

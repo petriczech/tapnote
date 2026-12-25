@@ -114,7 +114,7 @@ test('úkoly: řazení úchytem a nabídkou úchytu', async ({ page, seed, axe }
   await expect(titles).toHaveText(['Sýr', 'Mléko']);
 
   await page.getByRole('link', { name: /^Naplánované/ }).click();
-  await expect(titles).toHaveText(['Sýr']);
+  await expect(page.getByRole('list', { name: 'Později' }).locator('.title')).toHaveText(['Sýr']);
   await expect(page.locator('.grip')).toHaveCount(0);
 
   await page.getByRole('link', { name: /^Vše/ }).click();
@@ -126,6 +126,41 @@ test('úkoly: řazení úchytem a nabídkou úchytu', async ({ page, seed, axe }
 
   await page.reload();
   await expect(titles).toHaveText(['Vejce', 'Chleba', 'Sýr', 'Mléko']);
+});
+
+// Na mobilu se vlastnosti nového úkolu ukážou až při psaní a vybraná je drží; prázdný pohled nabídne všechny úkoly
+test('úkoly: vlastnosti při psaní, skupiny podle termínu a prázdný pohled', async ({ page, seed, axe }) => {
+  await seed({
+    tasks: [
+      { id: 'a', title: 'Nájem', order: 0, dueDate: '2026-10-19' },
+      { id: 'b', title: 'Porada', order: 1, dueDate: '2026-10-21' },
+      { id: 'c', title: 'Dárek', order: 2, dueDate: '2026-10-28' },
+    ],
+  });
+  await page.goto('/tasks?view=planned');
+  const quick = page.getByRole('group', { name: 'Vlastnosti nového úkolu' });
+  const input = page.getByRole('textbox', { name: 'Nový úkol' });
+  await expect(page.locator('h2')).toHaveText(['Po termínu', 'Dnes', 'Později']);
+  await axe('naplánované po skupinách');
+  await expect(quick).toBeHidden();
+  await input.fill('Volat');
+  await quick.getByRole('button', { name: 'Termín' }).click();
+  await page.getByRole('button', { name: 'Zítra' }).click();
+  await input.fill('');
+  await expect(quick).toBeVisible();
+  await input.fill('Volat');
+  await input.press('Enter');
+  await expect(page.getByRole('list', { name: 'Zítra' }).getByRole('link', { name: 'Volat' })).toBeVisible();
+  await expect(quick).toBeHidden();
+
+  await page.getByRole('link', { name: /^Důležité/ }).click();
+  await axe('prázdný pohled');
+  await page.getByRole('link', { name: 'Zobrazit všechny úkoly' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Vše' })).toBeFocused();
+  await expect(page.getByRole('list', { name: 'Úkoly', exact: true }).getByRole('listitem')).toHaveCount(4);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(quick).toBeVisible();
 });
 
 // Zkratka „Nový úkol“ (manifest, Android): Můj den s fokusem v poli; parametr z adresy zmizí a zpět/vpřed znovu nefokusuje

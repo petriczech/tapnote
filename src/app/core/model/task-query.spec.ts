@@ -1,5 +1,5 @@
 import { createTask, Task } from './task';
-import { addDays, dueLabel, inTaskView, isTasksView, localDate, queryTasks, reorderTasks } from './task-query';
+import { addDays, dueLabel, groupByDue, inTaskView, isTasksView, localDate, queryTasks, reorderTasks } from './task-query';
 
 const TODAY = '2026-10-20';
 
@@ -109,6 +109,20 @@ describe('task query', () => {
       { id: 'bb', order: 3 },
     ]);
     expect(reorderTasks(tasks, 'a', 'dddd', false)).toEqual([{ id: 'a', order: -1 }]);
+  });
+
+  it('groups planned tasks by due date and leaves out empty groups', () => {
+    const { open } = queryTasks(
+      [task('far', { dueDate: '2026-10-22' }), task('late', { dueDate: '2026-10-19' }), task('now', { dueDate: TODAY }), task('older', { dueDate: '2026-10-01' })],
+      'planned',
+      TODAY,
+    );
+    expect(groupByDue(open, TODAY).map((group) => [group.label, group.tasks.map((item) => item.id)])).toEqual([
+      ['Po termínu', ['older', 'late']],
+      ['Dnes', ['now']],
+      ['Později', ['far']],
+    ]);
+    expect(groupByDue([task('next', { dueDate: '2026-10-21' })], TODAY).map((group) => group.label)).toEqual(['Zítra']);
   });
 
   it('labels due dates relative to today', () => {

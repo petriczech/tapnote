@@ -19,7 +19,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Category } from '../../core/model/category';
 import { categoryIconPath } from '../../core/model/category-icons';
 import { Task } from '../../core/model/task';
-import { addDays, dueLabel, isTasksView, localDate, queryTasks, reorderTasks, TASK_VIEWS, TasksView } from '../../core/model/task-query';
+import { addDays, dueLabel, groupByDue, isTasksView, localDate, queryTasks, reorderTasks, TASK_VIEWS, TasksView } from '../../core/model/task-query';
 import { WidgetSync } from '../../core/native/widget-sync';
 import { Reorder, ReorderMove } from '../../core/reorder/reorder';
 import { CategoriesRepository } from '../../core/storage/categories-repository';
@@ -237,10 +237,32 @@ const CONFETTI_MS = 800;
     </ng-template>
 
     @if (loaded() && list().open.length === 0 && list().done.length === 0) {
-      <p class="empty">{{ current().empty }}</p>
+      <div class="empty-state">
+        <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path [attr.d]="icons[current().icon]" /></svg>
+        <p class="empty">{{ current().empty }}</p>
+        <!-- Vedle detailu bez akce: odkaz by detail zavřel a pole nového úkolu je hned nad seznamem -->
+        @if (!pane()) {
+          @if (counts().all > 0) {
+            <a class="empty-action" routerLink="/tasks" queryParamsHandling="merge" [queryParams]="{ view: 'all' }" (click)="focusHeading()"
+              >Zobrazit všechny úkoly</a
+            >
+          } @else {
+            <button type="button" class="empty-action" (click)="focusAdd(title)">Přidat úkol</button>
+          }
+        }
+      </div>
     }
-    @if (list().open.length > 0) {
-      <ul class="tasks" aria-label="Úkoly" [tnReorder]="names()" [tnReorderMenu]="true" (moved)="onMoved($event)">
+    @if (!manual()) {
+      @for (group of groups(); track group.label) {
+        <h2 class="group" [class.late]="group.label === 'Po termínu'" [id]="'group-' + $index">{{ group.label }}</h2>
+        <ul class="tasks open" [attr.aria-labelledby]="'group-' + $index">
+          @for (task of group.tasks; track task.id) {
+            <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: task }" />
+          }
+        </ul>
+      }
+    } @else if (list().open.length > 0) {
+      <ul class="tasks open" aria-label="Úkoly" [tnReorder]="names()" [tnReorderMenu]="true" (moved)="onMoved($event)">
         @for (task of list().open; track task.id) {
           <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: task }" />
         }
@@ -394,6 +416,7 @@ export class TasksPage implements OnInit {
   );
   // Ruční pořadí (úchyt a nabídka úchytu) mimo Naplánované, které se řadí podle termínu
   protected readonly manual = computed(() => this.current().view !== 'planned');
+  protected readonly groups = computed(() => groupByDue(this.list().open, this.today()));
   protected readonly names = computed(() => this.list().open.map((task) => task.title));
   // Úkol, u jehož úchytu je otevřená nabídka; pozice se dopočítá z aktuálního seznamu
   protected readonly menuFor = signal<string | undefined>(undefined);
@@ -483,6 +506,11 @@ export class TasksPage implements OnInit {
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     input.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
     input.focus({ preventScroll: true });
+  }
+
+  // Odkaz z prázdného stavu po kliknutí zmizí, fokus proto přejde na nadpis
+  protected focusHeading(): void {
+    this.host.querySelector<HTMLElement>('h1')?.focus();
   }
 
   // Zkratka N přesune fokus do pole nového úkolu; vedle detailu jen s fokusem v seznamu jako zkratky poznámek,
@@ -614,7 +642,7 @@ export class TasksPage implements OnInit {
     afterNextRender(
       () => {
         const target = this.host.querySelector<HTMLElement>(`li[data-id="${id}"] ${selector}`);
-        const open = [...this.host.querySelectorAll<HTMLElement>('ul[aria-label="Úkoly"] li')];
+        const open = [...this.host.querySelectorAll<HTMLElement>('.open li')];
         const neighbour = open[Math.min(Math.max(index, 0), open.length - 1)]?.querySelector<HTMLElement>(`${selector}:not(:disabled)`);
         const visible = target && !target.closest('details:not([open])');
         (visible ? target : (neighbour ?? this.host.querySelector<HTMLElement>('h1, .add input')))?.focus();

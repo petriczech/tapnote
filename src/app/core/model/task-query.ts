@@ -2,11 +2,12 @@ import { Task } from './task';
 
 export type TasksView = 'today' | 'important' | 'planned' | 'all';
 
-export const TASK_VIEWS: readonly { view: TasksView; label: string; empty: string }[] = [
-  { view: 'today', label: 'Můj den', empty: 'Na dnešek žádné úkoly' },
-  { view: 'important', label: 'Důležité', empty: 'Žádné důležité úkoly' },
-  { view: 'planned', label: 'Naplánované', empty: 'Žádné naplánované úkoly' },
-  { view: 'all', label: 'Vše', empty: 'Zatím žádné úkoly' },
+// icon = název z core/icons/icons.ts (Bold v prázdném stavu)
+export const TASK_VIEWS: readonly { view: TasksView; label: string; empty: string; icon: 'sun' | 'star' | 'calendar' | 'check' }[] = [
+  { view: 'today', label: 'Můj den', empty: 'Na dnešek žádné úkoly', icon: 'sun' },
+  { view: 'important', label: 'Důležité', empty: 'Žádné důležité úkoly', icon: 'star' },
+  { view: 'planned', label: 'Naplánované', empty: 'Žádné naplánované úkoly', icon: 'calendar' },
+  { view: 'all', label: 'Vše', empty: 'Zatím žádné úkoly', icon: 'check' },
 ];
 
 export function isTasksView(value: unknown): value is TasksView {
@@ -64,6 +65,16 @@ export function queryTasks(tasks: Task[], view: TasksView, today: string): { ope
       .filter((task) => task.done)
       .sort((a, b) => (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt)),
   };
+}
+
+// Otevřené naplánované úkoly po skupinách podle termínu; prázdné skupiny se vynechají
+export function groupByDue(tasks: Task[], today: string): { label: string; tasks: Task[] }[] {
+  const tomorrow = addDays(today, 1);
+  const label = ({ dueDate = '' }: Task) =>
+    dueDate < today ? 'Po termínu' : dueDate === today ? 'Dnes' : dueDate === tomorrow ? 'Zítra' : 'Později';
+  return ['Po termínu', 'Dnes', 'Zítra', 'Později']
+    .map((name) => ({ label: name, tasks: tasks.filter((task) => label(task) === name) }))
+    .filter((group) => group.tasks.length > 0);
 }
 
 // Přesun úkolu id těsně před úkol targetId (after = za něj) v pořadí všech úkolů včetně skrytých, hotových

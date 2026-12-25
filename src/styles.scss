@@ -782,6 +782,63 @@ body {
   }
 }
 
+// Prázdný seznam (Poznámky, Úkoly): ikona, text a další krok
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 48px;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.empty-state .icon {
+  box-sizing: content-box;
+  width: 56px;
+  height: 56px;
+  padding: 32px;
+  border-radius: 50%;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.empty {
+  margin: 0;
+  font-family: var(--title-font);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.empty-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid var(--outline);
+  border-radius: 14px;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+// Skupiny v Naplánované (Po termínu, Dnes, Zítra, Později), vzhled jako záhlaví sekcí v Poznámkách
+tn-tasks-page .group {
+  margin: 20px 20px -4px;
+  color: var(--on-surface-variant);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+tn-tasks-page .group.late {
+  color: var(--error);
+}
+
 // Nabídka v popoveru (⋮ u poznámky, Ze šablony); komponenty si ji můžou upřesnit
 .menu {
   padding: 8px 0;
