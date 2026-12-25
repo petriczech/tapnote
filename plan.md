@@ -292,11 +292,12 @@ Stav: přepracování Noir (kroky 0–11), desktop (15–20), drag & drop (21–
 - ✅ Úkoly po termínu zůstávají v Můj den (i ve widgetu), dokončené dnes mezi hotovými do konce dne; odškrtnutí z widgetu má čas skutečného odškrtnutí
 - ✅ Nainstalovaná PWA žádá o trvalé úložiště (`navigator.storage.persist()`); v běžné záložce ne, Firefox by ukázal dotaz
 - ✅ N1 ikona stavu synchronizace (viz výš)
-- Upozornění na novou verzi (`SwUpdate`): čeká na schválení textů
+- ✅ Upozornění na novou verzi (`SwUpdate`): „Je připravená nová verze.“ / „Načíst“ v liště Zpět, jen na seznamu úkolů (jinde by překrývalo psaný text nebo tlačítka); hledá se i po návratu z pozadí, bez reakce zmizí odchodem ze seznamu; ověřeno na produkčním buildu se dvěma verzemi, na telefonu ne
 - Návrhy z review (čekají na rozhodnutí):
   - widget je po půlnoci prázdný do otevření appky, úkoly po termínu by v něm mohly zůstat (zásah do Android části)
   - detail nabízí „Přidat do Můj den“ i u úkolu, který tam je kvůli termínu
   - důvod potíže synchronizace ukázat i v řádku „Synchronizace“ v Nastavení
+  - Android: „Načíst“ po spuštění z widgetu nebo zkratky znovu otevře její cíl (`getLaunchUrl()` vrací původní odkaz)
   - vzácné: počet odmítnutých záznamů uvázne, když smazání odmítnutého záznamu přebije novější úprava z jiného zařízení (`apply()` v `sync.service.ts`)
 
 ### Odloženo (předložit znovu, až bude potřeba)
