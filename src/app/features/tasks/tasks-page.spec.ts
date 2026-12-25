@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Category } from '../../core/model/category';
 import { createTask, Task } from '../../core/model/task';
 import { localDate } from '../../core/model/task-query';
+import { WidgetSync } from '../../core/native/widget-sync';
 import { SHORTCUTS_KEY } from '../../core/shortcuts/shortcuts';
 import { CategoriesRepository } from '../../core/storage/categories-repository';
 import { TasksRepository } from '../../core/storage/tasks-repository';
@@ -73,6 +74,18 @@ describe('TasksPage', () => {
         { provide: TasksRepository, useValue: repository },
         { provide: CategoriesRepository, useValue: categories },
       ],
+    });
+  });
+
+  it('reloads the list after ticks from the Android widget are applied', async () => {
+    await render();
+    await repository.update('a', { done: true, completedAt: `${TODAY}T08:00:00.000Z` });
+
+    TestBed.inject(WidgetSync).applied.next();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(titles()).not.toContain('Úkol a');
     });
   });
 

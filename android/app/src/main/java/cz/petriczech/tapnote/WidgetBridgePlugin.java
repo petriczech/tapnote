@@ -18,6 +18,14 @@ public class WidgetBridgePlugin extends Plugin {
         call.resolve();
     }
 
+    // Jen dotaz bez převzetí: aplikace před ním stáhne změny z jiných zařízení
+    @PluginMethod
+    public void hasToggles(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("value", MyDayWidgetStore.hasToggles(getContext()));
+        call.resolve(result);
+    }
+
     // Odškrtnutí z widgetu se předají aplikaci a fronta se vyprázdní
     @PluginMethod
     public void takeToggles(PluginCall call) {

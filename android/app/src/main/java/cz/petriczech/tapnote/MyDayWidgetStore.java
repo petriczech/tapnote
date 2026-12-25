@@ -84,6 +84,10 @@ final class MyDayWidgetStore {
         refresh(context);
     }
 
+    static synchronized boolean hasToggles(Context context) {
+        return parse(prefs(context).getString(TOGGLES, "[]")).length() > 0;
+    }
+
     static synchronized JSONArray takeToggles(Context context) {
         JSONArray toggles = parse(prefs(context).getString(TOGGLES, "[]"));
         prefs(context).edit().remove(TOGGLES).apply();

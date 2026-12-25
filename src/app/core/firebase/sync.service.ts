@@ -1,5 +1,6 @@
 import { computed, DestroyRef, effect, inject, InjectionToken, Service, signal, untracked } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { filter, firstValueFrom, Subscription } from 'rxjs';
 import { isCategory } from '../model/category';
 import { isNote } from '../model/note';
 import { OutboxEntry, SYNCED_COLLECTIONS, SyncedCollection } from '../model/outbox-entry';
@@ -180,6 +181,8 @@ export class SyncService {
   readonly pending = this.status.pending;
   /** Počet záznamů, které server odmítl (zůstávají ve frontě, stav je 'error'). */
   readonly rejected = this.status.rejected;
+  // Po spuštění: přihlášení se obnovilo a relace se založila, nebo přihlášený nikdo není
+  private readonly ready = toObservable(computed(() => this.auth.state() !== 'loading' && (!this.auth.user() || this.state() !== 'off')));
 
   private readonly onOnline = () => this.session && this.request(this.session);
   private readonly onOffline = () => this.session && this.state.set('offline');
@@ -199,6 +202,32 @@ export class SyncService {
   syncNow(): void {
     if (this.session) {
       this.request(this.session);
+    }
+  }
+
+  /**
+   * Stažení změn z jiných zařízení teď: splní se, až se zapracují, nebo když to nejde (odhlášeno, zamítnuto, offline,
+   * chyba). Posluchače se založí znovu od kurzoru, protože na pozadí mohly ztratit spojení a zůstat pozadu.
+   */
+  async catchUp(): Promise<void> {
+    await firstValueFrom(this.ready.pipe(filter(Boolean)));
+    const session = this.session;
+    if (!session) {
+      return;
+    }
+    await this.settled(session);
+    // I bez posluchačů: po chybě se čeká na opakování, které může být až za několik minut
+    if (this.active(session)) {
+      this.unlisten(session, new Error('catch up'));
+      this.request(session);
+      await this.settled(session);
+    }
+  }
+
+  // Konec rozběhnutého běhu i požadavku, který přišel během něj
+  private async settled(session: Session): Promise<void> {
+    while (session.busy) {
+      await session.busy;
     }
   }
 

@@ -10,7 +10,7 @@ import { WidgetBridge, WidgetSync, widgetTasks } from './widget-sync';
 vi.mock('@capacitor/app', () => ({ App: { addListener: vi.fn() } }));
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: vi.fn() },
-  registerPlugin: () => ({ sync: vi.fn(), takeToggles: vi.fn() }),
+  registerPlugin: () => ({ sync: vi.fn(), takeToggles: vi.fn(), hasToggles: vi.fn() }),
 }));
 
 const TODAY = '2026-10-26';
@@ -55,6 +55,7 @@ describe('WidgetSync', () => {
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
     vi.mocked(WidgetBridge.sync).mockResolvedValue();
     vi.mocked(WidgetBridge.takeToggles).mockResolvedValue({ toggles: [] });
+    vi.mocked(WidgetBridge.hasToggles).mockResolvedValue({ value: false });
   });
 
   afterEach(() => vi.clearAllMocks());
@@ -64,7 +65,7 @@ describe('WidgetSync', () => {
 
     await sync.start();
 
-    expect(WidgetBridge.takeToggles).not.toHaveBeenCalled();
+    expect(WidgetBridge.hasToggles).not.toHaveBeenCalled();
     expect(WidgetBridge.sync).not.toHaveBeenCalled();
     expect(App.addListener).not.toHaveBeenCalled();
   });
@@ -96,7 +97,11 @@ describe('WidgetSync', () => {
     expect(WidgetBridge.sync).toHaveBeenCalledWith({ tasks: [{ id: 'a', title: 'Úkol a', important: false, myDay: today }] });
     expect(App.addListener).toHaveBeenCalledWith('resume', expect.any(Function));
 
+    expect(WidgetBridge.takeToggles).not.toHaveBeenCalled();
+
+    // Bez přihlášení se odškrtnutí převezmou hned
+    vi.mocked(WidgetBridge.hasToggles).mockResolvedValue({ value: true });
     await sync.refresh();
-    expect(WidgetBridge.takeToggles).toHaveBeenCalledTimes(2);
+    expect(WidgetBridge.takeToggles).toHaveBeenCalledTimes(1);
   });
 });

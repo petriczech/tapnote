@@ -20,6 +20,7 @@ import { Category } from '../../core/model/category';
 import { categoryIconPath } from '../../core/model/category-icons';
 import { Task } from '../../core/model/task';
 import { addDays, dueLabel, isTasksView, localDate, queryTasks, reorderTasks, TASK_VIEWS, TasksView } from '../../core/model/task-query';
+import { WidgetSync } from '../../core/native/widget-sync';
 import { Reorder, ReorderMove } from '../../core/reorder/reorder';
 import { CategoriesRepository } from '../../core/storage/categories-repository';
 import { TasksRepository } from '../../core/storage/tasks-repository';
@@ -335,6 +336,10 @@ export class TasksPage implements OnInit {
         this.focusTask(id, '.check', this.list().open.findIndex((task) => task.id === id));
       }
     });
+    // Odškrtnutí z widgetu (Android) se převezmou až po otevření aplikace
+    inject(WidgetSync)
+      .applied.pipe(takeUntilDestroyed())
+      .subscribe(() => void this.load());
     // Parametr zkratky se po fokusu z adresy odstraní (replaceUrl), aby návrat zpět nebo vpřed znovu nefokusoval
     effect(() => {
       if (this.new() !== undefined) {
