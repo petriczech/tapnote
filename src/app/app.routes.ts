@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
 import { openToday } from './core/notes/daily-note';
-import { NoteEditor } from './features/editor/note-editor';
 import { Split } from './features/list/split';
+
+// Editor se načte až při otevření poznámky, start na Úkolech ho nepotřebuje
+const noteEditor = () => import('./features/editor/note-editor').then((m) => m.NoteEditor);
 
 export const routes: Routes = [
   // Po spuštění se otevírají úkoly; obnovení naposledy upravené poznámky (data.resume) zůstává připravené níže
@@ -11,9 +13,9 @@ export const routes: Routes = [
     path: '',
     component: Split,
     children: [
-      { path: '', component: NoteEditor, data: { resume: true } },
-      { path: 'new', component: NoteEditor },
-      { path: 'note/:id', component: NoteEditor },
+      { path: '', loadComponent: noteEditor, data: { resume: true } },
+      { path: 'new', loadComponent: noteEditor },
+      { path: 'note/:id', loadComponent: noteEditor },
     ],
   },
   // Totéž pro úkoly: od 1200 px seznam úkolů vedle detailu, /tasks samotná zůstává jeden panel
