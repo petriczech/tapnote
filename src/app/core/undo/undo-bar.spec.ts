@@ -1,5 +1,9 @@
+import { inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { SwUpdate, VersionEvent } from '@angular/service-worker';
+import { Subject } from 'rxjs';
+import { AppUpdate } from '../update/app-update';
 import { Undo, UNDO_MS } from './undo';
 import { UndoBar } from './undo-bar';
 
@@ -7,13 +11,29 @@ describe('UndoBar', () => {
   let fixture: ComponentFixture<UndoBar>;
   let root: HTMLElement;
   let undo: Undo;
+  let versions: Subject<VersionEvent>;
+  let checkForUpdate: ReturnType<typeof vi.fn>;
+
+  const READY = { type: 'VERSION_READY' } as VersionEvent;
+  const bar = () => root.querySelector('.bar span')?.textContent;
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     onTestFinished(() => {
       vi.useRealTimers();
     });
-    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'notes', children: [] }])] });
+    versions = new Subject();
+    checkForUpdate = vi.fn(() => Promise.reject(new Error('offline')));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          ...['tasks', 'notes', 'task/:id'].map((path) => ({ path, children: [] })),
+          // Přesměrování ve strážci jako u Dnešní poznámky, tedy dvě navigace za sebou
+          { path: 'today', children: [], canActivate: [() => inject(Router).parseUrl('/task/a')] },
+        ]),
+        { provide: SwUpdate, useValue: { versionUpdates: versions, isEnabled: true, checkForUpdate } },
+      ],
+    });
     fixture = TestBed.createComponent(UndoBar);
     root = fixture.nativeElement;
     undo = TestBed.inject(Undo);
@@ -93,5 +113,85 @@ describe('UndoBar', () => {
     await TestBed.inject(Router).navigateByUrl('/notes');
 
     expect(undo.message()).toBeUndefined();
+  });
+
+  it('offers a new version on the task list and reloads the page', async () => {
+    const reload = vi.spyOn(TestBed.inject(AppUpdate), 'reload').mockReturnValue();
+    await TestBed.inject(Router).navigateByUrl('/tasks');
+    versions.next({ type: 'VERSION_DETECTED' } as VersionEvent);
+    await fixture.whenStable();
+    expect(bar()).toBeUndefined();
+
+    versions.next(READY);
+    vi.advanceTimersByTime(UNDO_MS * 2);
+    await fixture.whenStable();
+    expect(bar()).toBe('Je připravená nová verze.');
+
+    const button = root.querySelector('button');
+    expect(button?.textContent).toBe('Načíst');
+    button?.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits with the new version until the user returns to the task list, then hides it on navigation', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/task/a');
+    versions.next(READY);
+    await fixture.whenStable();
+    expect(bar()).toBeUndefined();
+
+    await router.navigateByUrl('/tasks');
+    await fixture.whenStable();
+    expect(bar()).toBe('Je připravená nová verze.');
+
+    await router.navigateByUrl('/notes');
+    await router.navigateByUrl('/tasks');
+    await fixture.whenStable();
+    expect(bar()).toBeUndefined();
+  });
+
+  it('stays when only the view or the category of the task list changes', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/tasks?view=all');
+    versions.next(READY);
+    await router.navigateByUrl('/tasks?view=all&category=home');
+    await fixture.whenStable();
+
+    expect(bar()).toBe('Je připravená nová verze.');
+  });
+
+  it('keeps the new version for later when Zpět covered it until the user left', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/tasks');
+    undo.show('Úkol je smazaný.', 'a', async () => undefined);
+    versions.next(READY);
+    await router.navigateByUrl('/today');
+    expect(router.url).toBe('/task/a');
+    await router.navigateByUrl('/tasks');
+    await fixture.whenStable();
+
+    expect(bar()).toBe('Je připravená nová verze.');
+  });
+
+  it('gives way to Zpět and comes back after it', async () => {
+    await TestBed.inject(Router).navigateByUrl('/tasks');
+    versions.next(READY);
+    undo.show('Úkol je hotový.', 'a', async () => undefined);
+    await fixture.whenStable();
+    expect(bar()).toBe('Úkol je hotový.');
+
+    vi.advanceTimersByTime(UNDO_MS);
+    await fixture.whenStable();
+    expect(bar()).toBe('Je připravená nová verze.');
+  });
+
+  it('looks for a new version when the page becomes visible again', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(checkForUpdate).not.toHaveBeenCalled();
+
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(checkForUpdate).toHaveBeenCalledTimes(1);
   });
 });

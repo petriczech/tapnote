@@ -588,6 +588,28 @@ html:has(tn-bottom-nav) {
   scroll-padding-bottom: calc(172px + env(safe-area-inset-bottom));
 }
 
+// Upozornění na novou verzi nemizí samo, proto na seznamu úkolů zbude místo i pro lištu nad FAB
+html:has(tn-undo-bar .update) {
+  scroll-padding-bottom: calc(15rem + env(safe-area-inset-bottom));
+
+  tn-tasks-page {
+    padding-bottom: calc(15rem + env(safe-area-inset-bottom));
+  }
+
+  @media (min-width: 900px) {
+    scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+
+    tn-tasks-page {
+      padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
+  }
+}
+
+// Rozepsaný nový úkol by „Načíst“ zahodilo, upozornění proto počká, až bude pole prázdné
+html:has(tn-tasks-page .add input:not(:placeholder-shown)) tn-undo-bar .update {
+  display: none;
+}
+
 // Od 900 px se stránky odsadí od levé kolejnice (84 px a výřez displeje), od 1200 px od panelu (256 px);
 // dole lišta není, místo stačí na FAB Kategorií a „Ze šablony“ 24 px nad spodkem
 @media (min-width: 900px) {

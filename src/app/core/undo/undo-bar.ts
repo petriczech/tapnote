@@ -1,9 +1,11 @@
 import { Component, ElementRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router } from '@angular/router';
+import { AppUpdate } from '../update/app-update';
 import { Undo } from './undo';
 
-// Jediná lišta Zpět v kostře aplikace; oblast role="status" je v DOM stále, aby čtečka ohlásila každou novou zprávu
+// Jediná lišta v kostře aplikace: Zpět, jinak upozornění na novou verzi; oblast role="status" je v DOM stále,
+// aby čtečka ohlásila každou novou zprávu
 @Component({
   selector: 'tn-undo-bar',
   host: {
@@ -13,6 +15,7 @@ import { Undo } from './undo';
     '(focusout)': 'release()',
     '(pointerenter)': 'hover($event)',
     '(pointerleave)': 'release()',
+    '(document:visibilitychange)': 'update.check()',
   },
   template: `
     @if (undo.message(); as message) {
@@ -21,6 +24,11 @@ import { Undo } from './undo';
         @if (message.undo) {
           <button type="button" (click)="undo.undo()">Zpět</button>
         }
+      </div>
+    } @else if (update.visible()) {
+      <div class="bar update">
+        <span>Je připravená nová verze.</span>
+        <button type="button" (click)="update.reload()">Načíst</button>
       </div>
     }
   `,
@@ -87,6 +95,18 @@ import { Undo } from './undo';
       font-weight: 600;
     }
 
+    // „Načíst“ nahrazuje „Zpět“ na stejném místě, chvíli proto nereaguje, aby ho nespustilo druhé klepnutí
+    .update button {
+      animation: inert 1s;
+    }
+
+    @keyframes inert {
+      from,
+      to {
+        pointer-events: none;
+      }
+    }
+
     @keyframes rise {
       from {
         transform: translateY(8px);
@@ -109,6 +129,7 @@ import { Undo } from './undo';
 })
 export class UndoBar {
   protected readonly undo = inject(Undo);
+  protected readonly update = inject(AppUpdate);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
 
   constructor() {
