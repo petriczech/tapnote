@@ -92,3 +92,14 @@ test('úkoly vedle detailu na 1440 × 900', async ({ page, seed, axe }) => {
   await expect(page).toHaveURL(/\/tasks\?view=all$/);
   await expect(page.getByRole('link', { name: 'Úkol 20 nově a dál' })).toBeFocused();
 });
+
+// Vedle editoru jsou karty kompaktní, položky checklistu ukazuje jen samostatný seznam
+test('poznámky vedle editoru bez položek checklistu', async ({ page, seed }) => {
+  await seed({ notes: [{ id: 'a', title: 'Nákup', content: 'Nákup\n- [ ] mléko' }] });
+  await page.goto('/notes');
+  await expect(page.locator('.notes .rows')).toBeVisible();
+  await page.goto('/note/a');
+  const list = page.getByRole('region', { name: 'Poznámky' });
+  await expect(list.getByRole('link', { name: /Nákup/ })).toBeVisible();
+  await expect(list.locator('.rows')).toBeHidden();
+});

@@ -41,12 +41,13 @@ export function collectTags(notes: Note[], view: NotesView): string[] {
   return [...new Set(tags)].sort((a, b) => a.localeCompare(b, 'cs'));
 }
 
-// Text pod titulkem pro náhled
+// Text pod titulkem pro náhled; řádky jen s tagy se vynechají, tagy má karta v patičce
 export function snippet(content: string): string {
   const lines = content.split('\n');
   const titleLine = lines.findIndex((line) => line.trim() !== '');
   return lines
     .slice(titleLine + 1)
+    .filter((line) => !/^\s*#[\p{L}\p{N}_-]+(\s+#[\p{L}\p{N}_-]+)*\s*$/u.test(line))
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim()

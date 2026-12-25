@@ -125,3 +125,14 @@ test('poznámky: zrušení filtrů z prázdného výsledku', async ({ page, seed
   await page.goBack();
   await expect(page).toHaveURL(/\/tasks$/);
 });
+
+// Kategorie a tagy jsou v jednom posuvném řádku: vybraný tag je po otevření vidět a dlouhá adresa stránku neroztáhne
+test('poznámky: vybraný tag v řádku filtrů a dlouhý text na kartě', async ({ page, seed }) => {
+  const tags = ['auto', 'dovolená', 'recepty', 'škola', 'výlety', 'zahrada'];
+  await seed({
+    notes: [{ id: 'a', title: 'Tipy', content: `Tipy\n- [ ] https://example.com/${'a'.repeat(100)}\n${tags.map((tag) => `#${tag}`).join(' ')}`, tags }],
+  });
+  await page.goto('/notes?tag=zahrada');
+  await expect(page.getByRole('navigation', { name: 'Tagy' }).getByRole('link', { name: '#zahrada' })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

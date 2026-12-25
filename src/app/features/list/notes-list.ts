@@ -132,33 +132,38 @@ function dateLabel(iso: string, today: string): string {
           <kbd class="key-hint" aria-hidden="true">Ctrl + F</kbd>
         }
       </div>
-      @if (!pane() && categories().length > 0) {
-        <nav class="chips categories" aria-label="Kategorie">
-          @for (item of categories(); track item.id) {
-            <a
-              routerLink="/notes"
-              queryParamsHandling="merge"
-              [queryParams]="{ category: item.id === category() ? null : item.id }"
-              [style.--cat]="catVar(item)"
-              [attr.aria-current]="item.id === category() ? 'true' : null"
-            >
-              <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path [attr.d]="iconPath(item.icon)" /></svg>
-              {{ item.name }}
-            </a>
+      @if (!pane()) {
+        <!-- Kategorie a tagy v jednom řádku, aby byla první poznámka na mobilu výš -->
+        <div class="filters">
+          @if (categories().length > 0) {
+            <nav class="chips categories" aria-label="Kategorie">
+              @for (item of categories(); track item.id) {
+                <a
+                  routerLink="/notes"
+                  queryParamsHandling="merge"
+                  [queryParams]="{ category: item.id === category() ? null : item.id }"
+                  [style.--cat]="catVar(item)"
+                  [attr.aria-current]="item.id === category() ? 'true' : null"
+                >
+                  <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path [attr.d]="iconPath(item.icon)" /></svg>
+                  {{ item.name }}
+                </a>
+              }
+            </nav>
           }
-        </nav>
-      }
-      @if (!pane() && tags().length > 0) {
-        <nav class="chips" aria-label="Tagy">
-          @for (name of tags(); track name) {
-            <a
-              routerLink="/notes"
-              [queryParams]="{ view: viewParam(), tag: name === tag() ? null : name, q: queryParam(), category: category() ?? null }"
-              [attr.aria-current]="name === tag() ? 'true' : null"
-              >#{{ name }}</a
-            >
+          @if (tags().length > 0) {
+            <nav class="chips" aria-label="Tagy">
+              @for (name of tags(); track name) {
+                <a
+                  routerLink="/notes"
+                  [queryParams]="{ view: viewParam(), tag: name === tag() ? null : name, q: queryParam(), category: category() ?? null }"
+                  [attr.aria-current]="name === tag() ? 'true' : null"
+                  >#{{ name }}</a
+                >
+              }
+            </nav>
           }
-        </nav>
+        </div>
       }
     </header>
 
@@ -179,7 +184,7 @@ function dateLabel(iso: string, today: string): string {
       <p class="error" role="alert">Akci se nepodařilo dokončit.</p>
     }
 
-    <!-- Náhled karty: řádky checklistu (čtverečky jen jako dekorace) nebo text, kategorie a patička -->
+    <!-- Náhled karty: řádky checklistu (čtverečky jen jako dekorace) nebo text a patička -->
     <ng-template #preview let-item>
       @if (item.rows.length > 0) {
         <span class="rows">
@@ -190,14 +195,14 @@ function dateLabel(iso: string, today: string): string {
       } @else if (item.snippet) {
         <span class="snippet">{{ item.snippet }}</span>
       }
-      @if (categoryOf(item.note); as cat) {
-        <span class="note-cat" [style.--cat]="catVar(cat)">
-          <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path [attr.d]="iconPath(cat.icon)" /></svg>
-          {{ cat.name }}
-        </span>
-      }
       <span class="foot">
         <span class="note-tags">
+          @if (categoryOf(item.note); as cat) {
+            <span class="note-cat" [style.--cat]="catVar(cat)">
+              <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path [attr.d]="iconPath(cat.icon)" /></svg>
+              {{ cat.name }}
+            </span>
+          }
           @if (item.rows.length > 0) {
             <span><span class="visually-hidden">hotovo </span>{{ item.done }}/{{ item.rows.length }}</span>
           }
@@ -495,6 +500,28 @@ function dateLabel(iso: string, today: string): string {
       font-size: 0.8125rem;
     }
 
+    // 4 px nahoře pro obrys fokusu, posuvný řádek by ho jinak ořízl
+    .filters {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      margin-top: -4px;
+      padding: 4px 16px 0;
+      scroll-padding: 0 16px;
+      scrollbar-width: none;
+    }
+
+    .filters .chips {
+      flex: none;
+      overflow: visible;
+      padding: 0 0 12px;
+    }
+
+    // Aktivní filtr je po otevření seznamu vidět, i když je v řádku až za okrajem (z kategorie a tagu ten vzdálenější tag)
+    .chips:not(:has(~ .chips [aria-current])) a[aria-current] {
+      scroll-initial-target: nearest;
+    }
+
     .chips.categories .icon {
       width: 18px;
       height: 18px;
@@ -633,6 +660,7 @@ function dateLabel(iso: string, today: string): string {
       border-radius: inherit;
       color: inherit;
       text-decoration: none;
+      overflow-wrap: anywhere;
     }
 
     // Místo vpravo nahoře pro ⋮
@@ -662,10 +690,12 @@ function dateLabel(iso: string, today: string): string {
       -webkit-box-orient: vertical;
     }
 
-    // Náhled checklistu: hotové přeškrtnuté s plným čtverečkem
+    // Náhled checklistu: hotové přeškrtnuté s plným čtverečkem; v seznamu položky vedle sebe, v úzkých sloupcích
+    // mřížky pod sebou (bez silnějšího selektoru, .rows v panelu vedle editoru skrývá styles.scss)
     .rows {
-      display: grid;
-      gap: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 14px;
       color: var(--on-surface-variant);
       font-size: 0.875rem;
     }
@@ -685,6 +715,11 @@ function dateLabel(iso: string, today: string): string {
       border-radius: 4px;
     }
 
+    .notes.grid .rows {
+      display: grid;
+      gap: 4px;
+    }
+
     .rows .ok {
       text-decoration: line-through;
     }
@@ -696,17 +731,19 @@ function dateLabel(iso: string, today: string): string {
     .foot {
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 4px 8px;
+      gap: 4px 12px;
       color: var(--on-surface-variant);
-      font-family: var(--mono);
       font-size: 0.8125rem;
     }
 
     .note-tags {
       display: flex;
       flex-wrap: wrap;
-      gap: 4px 8px;
+      gap: 4px 12px;
+    }
+
+    .foot time {
+      margin-left: auto;
     }
 
     // Úkol v koši: název přes celou šířku, tlačítka vpravo (bez ⋮, proto bez místa pro něj)
@@ -771,6 +808,17 @@ function dateLabel(iso: string, today: string): string {
 
       .from-template {
         bottom: calc(24px + env(safe-area-inset-bottom));
+      }
+
+      // Myší se skrytý vodorovný posun ovládá špatně, čipy se proto zalomí
+      .filters {
+        flex-wrap: wrap;
+        row-gap: 0;
+      }
+
+      .filters .chips {
+        flex: initial;
+        flex-wrap: wrap;
       }
 
       .notes.grid {

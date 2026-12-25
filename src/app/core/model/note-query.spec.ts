@@ -71,6 +71,10 @@ describe('isNotesView', () => {
 });
 
 describe('snippet', () => {
+  it('leaves out lines with tags only and keeps tags inside a sentence', () => {
+    expect(snippet('Porada\nProbrat #sprint zítra\n\n#práce #porady\n# Nadpis')).toBe('Probrat #sprint zítra # Nadpis');
+  });
+
   it('skips the title line and joins the rest', () => {
     expect(snippet('\nNákup\n- [ ] mléko\n\n- [ ] chleba')).toBe('- [ ] mléko - [ ] chleba');
   });
