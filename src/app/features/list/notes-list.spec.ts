@@ -691,6 +691,15 @@ describe('NotesList', () => {
       expect(root.querySelector('li[data-id="archived"] a.body')?.getAttribute('href')).toBe('/note/archived?view=archive&q=Pozn');
     });
 
+    it('focuses the open note after the note above it is deleted', async () => {
+      await render({ pane: true, openId: 'untitled' });
+
+      menuButton('new', 'Smazat').click();
+
+      await vi.waitFor(() => expect(titles()).toEqual(['Bez názvu', 'Poznámka old']));
+      await vi.waitFor(() => expect(document.activeElement).toBe(root.querySelector('li[data-id="untitled"] a.body')));
+    });
+
     it('marks the note open in the editor and leaves its actions to the editor', async () => {
       await render({ pane: true, openId: 'old' });
       const link = root.querySelector<HTMLElement>('li[data-id="old"] a.body');

@@ -1245,10 +1245,15 @@ export class NotesList implements OnInit {
     }
   }
 
-  // Fokus na tutéž poznámku, jinak na položku na stejné pozici, jinak na nadpis
+  // Fokus na tutéž poznámku, jinak na položku na stejné pozici, jinak na nadpis; poznámka otevřená v editoru vedle
+  // nemá ⋮, fokus dostane její odkaz
   private restoreFocus(id: string, index: number, focusLink: boolean): void {
     const items = [...this.host.querySelectorAll<HTMLElement>('li[data-id]')];
     const target = items.find((item) => item.dataset['id'] === id) ?? items[Math.min(index, items.length - 1)];
-    (target?.querySelector<HTMLElement>(focusLink ? 'a.body, .actions' : '.actions') ?? this.heading()?.nativeElement)?.focus();
+    (
+      target?.querySelector<HTMLElement>(focusLink ? 'a.body, .actions' : '.actions') ??
+      target?.querySelector<HTMLElement>('a.body') ??
+      this.heading()?.nativeElement
+    )?.focus();
   }
 }

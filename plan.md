@@ -318,7 +318,7 @@ Stav: přepracování Noir (kroky 0–11), desktop (15–20), drag & drop (21–
 - ✅ Přehlednější přehled poznámek (25. 12. 2026): kategorie a tagy v jednom řádku filtrů, patička karty v jednom řádku, checklist v seznamu vedle sebe, náhled bez řádků jen s tagy
   - k posouzení: vybraný tag za okrajem řádku se po otevření odroluje jen v prohlížečích se `scroll-initial-target` (ověřeno v Chromiu)
 - ✅ Poznámky v seznamu podle poslední úpravy: „Dnes“, „Tento týden“ (od pondělí), „Starší“; mřížka zůstává „Připnuté“ / „Ostatní“ (25. 12. 2026)
-  - k posouzení (starší chyba): po smazání karty těsně nad otevřenou poznámkou v seznamu vedle editoru se ztratí fokus, otevřená poznámka nemá ⋮
+  - ✅ po smazání karty těsně nad otevřenou poznámkou v seznamu vedle editoru dostane fokus odkaz otevřené poznámky (25. 12. 2026)
 
 ### Odloženo (předložit znovu, až bude potřeba)
 - globální zkratky N/D a počty u odkazů v panelu (desktop rozhodnutí 10)
