@@ -197,7 +197,7 @@ Pravidla:
 
 ## Widget (fáze 3) – datový most
 - Widget nevidí do IndexedDB ve WebView.
-- Aplikace při změně zrcadlí snapshot otevřených úkolů Můj den přes vlastní plugin `WidgetBridge.sync()` do SharedPreferences (hotovo 26. 10. 2026).
+- Aplikace při změně zrcadlí snapshot otevřených úkolů s datem (`myDay`, `dueDate`) přes vlastní plugin `WidgetBridge.sync()` do SharedPreferences; úkoly Můj den pro aktuální datum z něj vybírá widget (hotovo 26. 10. 2026, výběr ve widgetu 25. 12. 2026).
 - Odškrtnutí ve widgetu → fronta změn v nativním úložišti → aplikace po otevření načte zpět do Dexie.
 
 ## Rizika
@@ -253,7 +253,7 @@ Stav: přepracování Noir (kroky 0–11), desktop (15–20), drag & drop (21–
    - spodní lišta při posunu dlouhého seznamu reaguje na klepnutí (oprava `z-index`)
 2. **Opravy z testu na telefonu** – každá zvlášť s lifecyclem. Test v emulátoru (25. 10. 2026) prošel; jediná změna: start na Úkolech. Na skutečném telefonu zbývá TalkBack a migrace v3 → v4.
 3. ✅ **Quick Settings tile** (nativní `TileService`): otevře nový úkol (`tapnote://new-task`); na telefonu ověřit přidání dlaždice, zavřenou i běžící appku a zamčenou obrazovku (Android < 14)
-4. ✅ **Widget „Můj den“** (26. 10. 2026; místo Glance klasický AppWidget v Javě, místo připnuté poznámky otevřené úkoly Můj den): odškrtnutí, otevření detailu (`tapnote://task/<id>`), „+“ nový úkol, záhlaví otevře Úkoly; most `WidgetBridge` (SharedPreferences), odškrtnutí z widgetu se do Dexie zapíše po otevření appky; po půlnoci prázdný seznam do další synchronizace. Ověřit v emulátoru/telefonu: přidání widgetu, odškrtnutí, detail, „+“, světlý/tmavý, TalkBack, stav po půlnoci a po restartu.
+4. ✅ **Widget „Můj den“** (26. 10. 2026; místo Glance klasický AppWidget v Javě, místo připnuté poznámky otevřené úkoly Můj den): odškrtnutí, otevření detailu (`tapnote://task/<id>`), „+“ nový úkol, záhlaví otevře Úkoly; most `WidgetBridge` (SharedPreferences), odškrtnutí z widgetu se do Dexie zapíše po otevření appky; po půlnoci se seznam přepočítá pro nový den (25. 12. 2026). Ověřit v emulátoru/telefonu: přidání widgetu, odškrtnutí, detail, „+“, světlý/tmavý, TalkBack, stav po půlnoci a po restartu.
 5. ✅ **Další ikony kategorií** (přidáno 8: AI, Bot, Chat, Terminál, Hry, 3D, Vývoj, Projekty; zadáno 26. 10. 2026): pro Unreal Engine, Claude, AI a podobná témata. Sada je Phosphor Bold, ve které značky (UE, Claude) nejsou a jejich loga mají vlastní licenci. Návrh: obecné Phosphor ikony, třeba Sparkle nebo Robot pro AI, GameController nebo Cube pro UE, Terminal nebo Code pro vývoj. Výběr ikon se předloží ke schválení.
 6. ✅ **Barvy kategorií** (příčina: červená a oranžová měly skoro stejný odstín; opraveny tokeny `--c-orange`/`--c-red`; dotaz 26. 10. 2026): sada má pevných 8 barev a motiv mění jen jejich odstín pro světlý a tmavý režim. Červená a Oranžová v ní jsou. Ověřit, proč v panelu „Upravit kategorii“ chyběly (přehlédnutelné tečky bez popisku? přetékající řada?), a případně doplnit další barvy.
 
@@ -293,11 +293,12 @@ Stav: přepracování Noir (kroky 0–11), desktop (15–20), drag & drop (21–
 - ✅ Nainstalovaná PWA žádá o trvalé úložiště (`navigator.storage.persist()`); v běžné záložce ne, Firefox by ukázal dotaz
 - ✅ N1 ikona stavu synchronizace (viz výš)
 - ✅ Upozornění na novou verzi (`SwUpdate`): „Je připravená nová verze.“ / „Načíst“ v liště Zpět, jen na seznamu úkolů (jinde by překrývalo psaný text nebo tlačítka); hledá se i po návratu z pozadí, bez reakce zmizí odchodem ze seznamu; ověřeno na produkčním buildu se dvěma verzemi, na telefonu ne
+- ✅ Widget po půlnoci ukazuje úkoly nového dne i bez otevření appky (25. 12. 2026; po termínu, s termínem ten den; ověřeno v emulátoru API 35 přes skutečnou půlnoc včetně odškrtnutí; po aktualizaci APK je prázdný do prvního otevření appky)
 - Návrhy z review (čekají na rozhodnutí):
-  - widget je po půlnoci prázdný do otevření appky, úkoly po termínu by v něm mohly zůstat (zásah do Android části)
+  - odškrtnutí ve widgetu, když appka nebyla dlouho otevřená: přepíše novější úpravu téhož úkolu z jiného zařízení (i smazaný úkol vrátí jako hotový), protože se zapíše před stažením změn ze synchronizace
   - detail nabízí „Přidat do Můj den“ i u úkolu, který tam je kvůli termínu
   - důvod potíže synchronizace ukázat i v řádku „Synchronizace“ v Nastavení
-  - Android: „Načíst“ po spuštění z widgetu nebo zkratky znovu otevře její cíl (`getLaunchUrl()` vrací původní odkaz)
+  - Android: service worker se v APK nenainstaluje (Capacitor nevrátí `favicon.ico`), takže upozornění na novou verzi se tam neukáže; nová verze se po aktualizaci načte hned, nevadí to
   - vzácné: počet odmítnutých záznamů uvázne, když smazání odmítnutého záznamu přebije novější úprava z jiného zařízení (`apply()` v `sync.service.ts`)
 
 ### Odloženo (předložit znovu, až bude potřeba)
