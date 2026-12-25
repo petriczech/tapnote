@@ -304,6 +304,18 @@ Stav: přepracování Noir (kroky 0–11), desktop (15–20), drag & drop (21–
   - Android: service worker se v APK nenainstaluje (Capacitor nevrátí `favicon.ico`), takže upozornění na novou verzi se tam neukáže; nová verze se po aktualizaci načte hned, nevadí to
   - vzácné: počet odmítnutých záznamů uvázne, když smazání odmítnutého záznamu přebije novější úprava z jiného zařízení (`apply()` v `sync.service.ts`)
 
+### Grafický balíček (25. 12. 2026)
+
+- ✅ G1 Úkoly na mobilu: Termín, Kategorie a Důležité se ukážou až při psaní (jen CSS do 899 px)
+- ✅ G2 Naplánované po skupinách Po termínu, Dnes, Zítra, Později
+- ✅ G3 Prázdné stavy s ikonou a dalším krokem („Zobrazit všechny úkoly“, „Přidat úkol“, „Zrušit filtry“)
+- Návrhy z review k rozhodnutí:
+  - na mobilu po smazání textu a vypnutí Důležité zmizí řádek voleb až při dalším klepnutí, které se může minout
+  - po „Zobrazit všechny úkoly“ čtečka nejspíš přečte ještě starý nadpis (fokus před navigací)
+  - fokus se ztratí, když úkol o půlnoci přejde do jiné skupiny
+  - „Zrušit filtry“ s Ctrl do nové karty smaže hledání i v původní
+- Úvodní balík má 498,66 kB z 500 kB: před další větší novinkou T5 (editor načítat až při otevření)
+
 ### Odloženo (předložit znovu, až bude potřeba)
 - globální zkratky N/D a počty u odkazů v panelu (desktop rozhodnutí 10)
 - přetažení na kategorii (R7), řazení kroků úkolu (R8), řazení podpoložek checklistu (R3)
