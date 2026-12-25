@@ -314,7 +314,7 @@ Stav: přepracování Noir (kroky 0–11), desktop (15–20), drag & drop (21–
   - po „Zobrazit všechny úkoly“ čtečka nejspíš přečte ještě starý nadpis (fokus před navigací)
   - fokus se ztratí, když úkol o půlnoci přejde do jiné skupiny
   - „Zrušit filtry“ s Ctrl do nové karty smaže hledání i v původní
-- Úvodní balík má 498,66 kB z 500 kB: před další větší novinkou T5 (editor načítat až při otevření)
+- ✅ T5 Editor se načítá až při otevření (25. 12. 2026): úvodní balík 498,66 → 424,48 kB, na Úkolech se reálně stáhne o 42 kB JS méně; první otevření editoru na pomalé síti před instalací service workeru asi o 0,25 s delší, pak beze změny
 
 ### Odloženo (předložit znovu, až bude potřeba)
 - globální zkratky N/D a počty u odkazů v panelu (desktop rozhodnutí 10)
