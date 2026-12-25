@@ -362,6 +362,9 @@ describe('Dexie outbox', () => {
     expect(await tasks.complete('a', { done: true }, next)).toBe(false);
     expect((await tasks.get('b'))?.title).toBe('Upravený');
 
+    // Čas fronty při rychlých zápisech předbíhá hodiny o milisekundy, vrácení ale přichází až po nich
+    const lastAt = Math.max(...(await outbox.pending()).map((entry) => Date.parse(entry.at)));
+    await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(lastAt));
     // Znovu založený po vrácení se odešle jako zápis, ne jako smazání
     await tasks.undoComplete('a', { done: false }, next);
     expect(await queued()).toEqual(['tasks/a:put', 'tasks/b:delete']);
