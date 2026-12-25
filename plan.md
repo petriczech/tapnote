@@ -295,7 +295,10 @@ Stav: přepracování Noir (kroky 0–11), desktop (15–20), drag & drop (21–
 - ✅ Upozornění na novou verzi (`SwUpdate`): „Je připravená nová verze.“ / „Načíst“ v liště Zpět, jen na seznamu úkolů (jinde by překrývalo psaný text nebo tlačítka); hledá se i po návratu z pozadí, bez reakce zmizí odchodem ze seznamu; ověřeno na produkčním buildu se dvěma verzemi, na telefonu ne
 - ✅ Widget po půlnoci ukazuje úkoly nového dne i bez otevření appky (25. 12. 2026; po termínu, s termínem ten den; ověřeno v emulátoru API 35 přes skutečnou půlnoc včetně odškrtnutí; po aktualizaci APK je prázdný do prvního otevření appky)
 - Návrhy z review (čekají na rozhodnutí):
-  - odškrtnutí ve widgetu, když appka nebyla dlouho otevřená: přepíše novější úpravu téhož úkolu z jiného zařízení (i smazaný úkol vrátí jako hotový), protože se zapíše před stažením změn ze synchronizace
+  - ✅ odškrtnutí ve widgetu nepřepíše novější úpravu ani smazání úkolu z jiného zařízení (25. 12. 2026; appka nejdřív stáhne změny, nejvýš 10 s, pak převezme odškrtnutí; offline nebo bez odpovědi serveru je převezme rovnou). Ověřeno unit testy nad skutečnou SyncService, celý scénář s widgetem na zařízení zatím ne; zkusit i po delší době na pozadí
+  - převzetí odškrtnutí z widgetu během tažení úkolu v seznamu může přesunout jiný úkol (seznam se přenačte pod rukou)
+  - otevřený detail úkolu se po převzetí odškrtnutí z widgetu neobnoví
+  - fronta odškrtnutí se maže před zápisem do Dexie; když Android appku v tu chvíli ukončí, odškrtnutí se ztratí
   - detail nabízí „Přidat do Můj den“ i u úkolu, který tam je kvůli termínu
   - důvod potíže synchronizace ukázat i v řádku „Synchronizace“ v Nastavení
   - Android: service worker se v APK nenainstaluje (Capacitor nevrátí `favicon.ico`), takže upozornění na novou verzi se tam neukáže; nová verze se po aktualizaci načte hned, nevadí to
