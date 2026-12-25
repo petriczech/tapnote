@@ -281,12 +281,23 @@ Stav: přepracování Noir (kroky 0–11), desktop (15–20), drag & drop (21–
   1. ✅ N3 gesto Zpět na Androidu zavře menu/dialog, jinak historie, bez historie Úkoly místo ukončení (i studený start z widgetu) (28. 10. 2026; `core/native/back-button.ts`, z Úkolů `minimizeApp`; netestováno na zařízení, postup v reportu: menu, Kategorie, detail, widget za studena, zkratka Nová poznámka, klávesnice, gesto na Androidu 13+; známé: po zkratce „Nový úkol“ nad otevřenými Úkoly je první Zpět naprázdno) (4/4)
   2. ✅ N5 nabídnout export zálohy před prvním sloučením (28. 10. 2026; na webu hotové; **Android:** „Stáhnout zálohu“ v Nastavení i Synchronizaci zapíše soubor přes `@capacitor/filesystem` do cache a otevře systémové sdílení `@capacitor/share`; zavření nabídky = bez hlášky a bez „Poslední záloha“; cíl otevřený jako dialog nad appkou se může tvářit jako zavření; ověřit na telefonu) (4/4)
   3. ✅ N2 „Zpět“ v toastu po odškrtnutí nebo smazání úkolu; vrátí i widget (28. 10. 2026; `core/undo`, lišta 5 s, myš/fokus ji podrží, zmizí při navigaci, fokus po Zpět na úkol, chyba „Změnu se nepodařilo uložit.“) (4/4)
-  4. N1 ikona stavu synchronizace v liště (hlavně offline/chyba) (4/4)
+  4. ✅ N1 ikona stavu synchronizace v liště (hlavně offline/chyba) (25. 12. 2026; obláček přes roh ozubeného kola u „Nastavení“, jen při chybě, zamítnutí, odmítnutých záznamech nebo offline s neodeslanými změnami; stav drží lehká služba `core/firebase/sync-status.ts` bez načtení Firebase; neověřeno na telefonu a se čtečkou) (4/4)
   5. N4 ruční test s posunutými hodinami proti produkci, pak varování při `updatedAt` v budoucnosti (3/4)
   - R2 Esc v přehledu zkratek přibalit k libovolnému kroku (4/4)
 - **Ne:** R3 smazat `kbd:not(.key-hint)` (4/4).
 - **Později:** R1 pozadí červené poznámky (3/4; návrh designéra: Noir `#ffe1de`/`#3a1a1a`, Bílá `#ffe0dd`/`#451d1d`), O1 „Přesunout do…“ (3/4), zkratky N/D, přetažení na kategorii, řazení kroků a podpoložek, tučné písmo, obrázky.
 - O2, O5 a O6 nemají v plánu popis, nešlo hlasovat.
+
+### Balíček Spolehlivost (schváleno 25. 12. 2026)
+- ✅ Úkoly po termínu zůstávají v Můj den (i ve widgetu), dokončené dnes mezi hotovými do konce dne; odškrtnutí z widgetu má čas skutečného odškrtnutí
+- ✅ Nainstalovaná PWA žádá o trvalé úložiště (`navigator.storage.persist()`); v běžné záložce ne, Firefox by ukázal dotaz
+- ✅ N1 ikona stavu synchronizace (viz výš)
+- Upozornění na novou verzi (`SwUpdate`): čeká na schválení textů
+- Návrhy z review (čekají na rozhodnutí):
+  - widget je po půlnoci prázdný do otevření appky, úkoly po termínu by v něm mohly zůstat (zásah do Android části)
+  - detail nabízí „Přidat do Můj den“ i u úkolu, který tam je kvůli termínu
+  - důvod potíže synchronizace ukázat i v řádku „Synchronizace“ v Nastavení
+  - vzácné: počet odmítnutých záznamů uvázne, když smazání odmítnutého záznamu přebije novější úprava z jiného zařízení (`apply()` v `sync.service.ts`)
 
 ### Odloženo (předložit znovu, až bude potřeba)
 - globální zkratky N/D a počty u odkazů v panelu (desktop rozhodnutí 10)
